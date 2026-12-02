@@ -75,6 +75,16 @@ class SharedProfileTest {
     }
 
     @Test
+    fun anErrorMessageSavedAsADuidIsNotRequestedAgain() {
+        // What 1.6.1 and older saved on TVs that print a message before their DUID.
+        val message = "Failed open device: Operation not permitted"
+        val wrong = identity(author(), message)
+        val plan = SharedProfile.plan(listOf(wrong), "TV-B")
+        assertSame(wrong, plan.base)
+        assertEquals(listOf("TV-B"), plan.duids)
+    }
+
+    @Test
     fun keepsEveryTvTheDistributorAlreadyListed() {
         val shared = author()
         val a = identity(shared, "TV-A", listed = listOf("TV-A", "TV-B"))
