@@ -6,6 +6,7 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 
 ### Fixed
 - Installing failed with `118, -12` on some TVs (seen on the Samsung F6000F): the TV prints a message before its ID, and the app made the certificate for that message. The app now reads the ID itself and makes a new certificate on the next install. The TV's ID is also hidden in bug reports on those TVs again (#24, #26).
+- "Not listed on the TV" after an install that finished: the app stopped reading the TV's app list after half a second of silence, which can cut it short on older TVs. It now waits longer and checks up to 3 times, and the activity says how many apps the TV listed (#22).
 
 ## [1.6.1] - 2026-11-19
 
