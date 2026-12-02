@@ -65,6 +65,14 @@ class TizenInstaller(
         fun isPlatformIncompatibility(text: String): Boolean =
             Regex("install failed\\s*\\[\\s*(?:118019|118\\s*,\\s*-?19)\\s*]", RegexOption.IGNORE_CASE).containsMatchIn(text)
 
+        /**
+         * How `vd_applist` is read. Older TVs pause while printing the list; stopping at the usual
+         * half second of silence would cut it off and lose the apps at its end.
+         */
+        internal val APP_LIST_OPTIONS = SdbClient.ShellOptions(timeoutMs = 30_000, idleAfterDataMs = 2_500)
+        private const val VERIFY_ATTEMPTS = 3
+        private const val VERIFY_PAUSE_MS = 2_000L
+
         private val DUID = Regex("[A-Za-z0-9]{10,64}")
 
         /**
@@ -156,7 +164,7 @@ class TizenInstaller(
     }
 
     private fun listApps(client: SdbClient): List<Map<String, String>> =
-        parseAppList(shell(client, "0 vd_applist", SdbClient.ShellOptions(timeoutMs = 30_000), log = false))
+        parseAppList(shell(client, "0 vd_applist", APP_LIST_OPTIONS, log = false))
 
     private fun findApp(client: SdbClient, target: InstallTarget): Map<String, String>? = target.find(listApps(client))
 
@@ -425,11 +433,22 @@ class TizenInstaller(
     }
 
     private fun verifyInstalled(client: SdbClient, metadata: PackageMetadata, nuvio: InstallTarget) {
-        val app = try {
-            withIds(listApps(client), listOf(metadata.packageId, metadata.appId))
-        } catch (e: Exception) {
-            throw InstallerException("The install command finished, but the installed app list could not be read to confirm it: ${e.message}")
-        } ?: throw InstallerException("The install command finished but ${nuvio.label} is not listed on the TV. Retry the install.")
+        var app: Map<String, String>? = null
+        for (attempt in 1..VERIFY_ATTEMPTS) {
+            // A slow TV can take a moment to list an app it just installed.
+            if (attempt > 1) Thread.sleep(VERIFY_PAUSE_MS)
+            val list = try {
+                listApps(client)
+            } catch (e: Exception) {
+                throw InstallerException("The install command finished, but the installed app list could not be read to confirm it: ${e.message}")
+            }
+            app = withIds(list, listOf(metadata.packageId, metadata.appId))
+            if (app != null) break
+            events.info("The TV lists ${list.size} apps; ${nuvio.label} is not one of them yet.")
+        }
+        if (app == null) {
+            throw InstallerException("The TV says the install finished, but ${nuvio.label} is not in its app list. Look for it in the TV's Apps screen. If it is not there, try again.")
+        }
         val installed = app["app_version"].orEmpty()
         // Legacy updates itself on the TV, so its reported version need not match the file: being listed is enough.
         val cmp = if (nuvio.tracksVersions) compareVersions(installed, metadata.version) else null
