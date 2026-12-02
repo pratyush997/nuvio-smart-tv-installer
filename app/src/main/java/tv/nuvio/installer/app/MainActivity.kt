@@ -97,6 +97,12 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
+    override fun onDestroy() {
+        // Not when Android only rebuilds the screen: the user may still be signing in.
+        if (isFinishing) viewModel.closeSignIn()
+        super.onDestroy()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
