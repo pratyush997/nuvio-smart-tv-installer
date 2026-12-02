@@ -80,6 +80,32 @@ class SamsungSession(
         runCatching { store?.clear() }
     }
 
+    private var login: SamsungLoginServer? = null
+    private var closed = false
+
+    /** Waits for the sign-in on [server]; [close] ends the wait. Closes [server] when done. */
+    internal fun <T> signIn(server: SamsungLoginServer, block: (SamsungLoginServer) -> T): T = server.use {
+        synchronized(this) {
+            if (closed) throw InstallerException("Samsung sign-in was cancelled.")
+            login = server
+        }
+        try {
+            block(server)
+        } finally {
+            synchronized(this) { login = null }
+        }
+    }
+
+    /**
+     * Ends a sign-in that is waiting for the user, and refuses new ones: for when the screen it
+     * belongs to is gone, so it does not keep the TV and the sign-in port for minutes.
+     */
+    @Synchronized
+    fun close() {
+        closed = true
+        login?.close()
+    }
+
     /**
      * Runs [use] with the remembered sign-in when there is one. If that fails (for example because
      * Samsung no longer accepts it), the sign-in is forgotten and [use] runs once more after a fresh

@@ -129,4 +129,20 @@ class SamsungSessionTest {
         }
         assertNull(session.current())
     }
+
+    @Test
+    fun closingEndsAWaitingSignInAndRefusesNewOnes() {
+        val session = SamsungSession()
+        val waiting = java.util.concurrent.CountDownLatch(1)
+        val result = java.util.concurrent.CompletableFuture.supplyAsync {
+            runCatching { session.signIn(SamsungLoginServer()) { waiting.countDown(); it.await() } }.exceptionOrNull()
+        }
+        waiting.await()
+        session.close()
+        assertEquals("Samsung sign-in was cancelled.", result.get(5, java.util.concurrent.TimeUnit.SECONDS)?.message)
+        assertEquals(
+            "Samsung sign-in was cancelled.",
+            runCatching { session.signIn(SamsungLoginServer()) { it.await(1) } }.exceptionOrNull()?.message,
+        )
+    }
 }

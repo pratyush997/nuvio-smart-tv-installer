@@ -364,8 +364,7 @@ class TizenInstaller(
 
     private fun signIn(reason: String = "Sign in with your Samsung account to create the certificate."): SamsungAccess {
         events.info(reason)
-        val server = SamsungLoginServer(returnUrl = loginReturnUrl)
-        val access = server.use {
+        val access = session.signIn(SamsungLoginServer(returnUrl = loginReturnUrl)) {
             it.start()
             events.waitingForLogin(true)
             try {

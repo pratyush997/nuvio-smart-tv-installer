@@ -49,7 +49,12 @@ private const val PREF_AUTO_ATTEMPTS = "autoUpdateAttempts"
 /** One install at a time on the TV: the app's buttons and the automatic update share it. */
 object TvAccess {
     private val semaphore = java.util.concurrent.Semaphore(1)
-    fun tryAcquire(): Boolean = semaphore.tryAcquire()
+
+    /** True while the automatic update holds the TV, false while an install from the app does. */
+    @Volatile var automatic = false
+        private set
+
+    fun tryAcquire(automatic: Boolean): Boolean = semaphore.tryAcquire().also { if (it) this.automatic = automatic }
     fun release() = semaphore.release()
 }
 
@@ -175,7 +180,7 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : Worker(con
     /** Installs [release] on the TV. Returns null on success, or what went wrong. */
     private fun autoInstall(tvIp: String, release: Release, store: IdentityStore): String? {
         val asset = release.wgtAsset ?: return "the release has no Samsung package"
-        if (!TvAccess.tryAcquire()) return "the app was using the TV"
+        if (!TvAccess.tryAcquire(automatic = true)) return "the app was using the TV"
         val errors = ArrayList<String>()
         val events = object : InstallerEvents {
             override fun log(level: LogLevel, text: String) {

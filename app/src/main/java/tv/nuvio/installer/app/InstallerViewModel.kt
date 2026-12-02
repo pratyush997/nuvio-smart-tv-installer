@@ -801,6 +801,9 @@ class InstallerViewModel(application: Application) : AndroidViewModel(applicatio
             .onFailure { log.add(LogLine(LogLevel.ERROR, "Can't watch Wi-Fi changes: ${it.message}")) }
     }
 
+    /** The user closed the app: a sign-in still waiting for them would block the next install. */
+    fun closeSignIn() = samsungSession.close()
+
     override fun onCleared() {
         runCatching { getApplication<Application>().getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(networkCallback) }
         super.onCleared()
@@ -1321,7 +1324,10 @@ class InstallerViewModel(application: Application) : AndroidViewModel(applicatio
     private suspend fun installFile(file: File, target: InstallTarget): String {
         val certificatesBefore = identityStore.all().map { it.first.name }.toSet()
         var backupNote = ""
-        if (!TvAccess.tryAcquire()) throw InstallerException("An automatic Nuvio update is running on the TV right now. Try again in a few minutes.")
+        if (!TvAccess.tryAcquire(automatic = false)) {
+            val what = if (TvAccess.automatic) "An automatic Nuvio update" else "Another install"
+            throw InstallerException("$what is still running. Try again in a few minutes.")
+        }
         try {
             installer().install(tvIp, file, target)
         } finally {
