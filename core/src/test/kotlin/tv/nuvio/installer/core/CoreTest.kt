@@ -60,6 +60,17 @@ class CoreTest {
     }
 
     @Test
+    fun duidIsReadPastOtherOutput() {
+        assertEquals("TESTDUID00001", TizenInstaller.parseDuid("TESTDUID00001\n"))
+        // The F6000F prints a message around the DUID.
+        assertEquals("TESTDUID00001", TizenInstaller.parseDuid("Failed open device: Operation not permitted\r\nTESTDUID00001\r\n"))
+        assertEquals("TESTDUID00001", TizenInstaller.parseDuid("TESTDUID00001\nFailed open device: Operation not permitted\n"))
+        assertEquals(null, TizenInstaller.parseDuid("Failed open device: Operation not permitted\n"))
+        assertEquals(null, TizenInstaller.parseDuid("closed\n"))
+        assertEquals(null, TizenInstaller.parseDuid(""))
+    }
+
+    @Test
     fun appListAndVersions() {
         val sep = "---------------------------------------------------------------------------------------------"
         val output = "$sep\napp_tizen_id        = NuvioTV001.NuvioTV\napp_id      = NuvioTV001.NuvioTV\napp_version = 1.3.9\n$sep\napp_id = other.app\n$sep\n"

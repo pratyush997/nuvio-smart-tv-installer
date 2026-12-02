@@ -21,14 +21,18 @@ object SharedProfile {
      */
     data class Plan(val base: SigningIdentity?, val duids: List<String>)
 
-    /** The TVs a saved identity's distributor certificate lists, plus the TV it was saved for. */
+    /**
+     * The TVs a saved identity's distributor certificate lists, plus the TV it was saved for.
+     * Up to 1.6.1 an identity could be saved for a TV's error message instead of its DUID
+     * (see [TizenInstaller.parseDuid]); those are left out.
+     */
     fun duidsOf(identity: SigningIdentity): List<String> {
         val listed = runCatching {
             val bundle = identity.distributor()
             val leaf = bundle.chain.firstOrNull { it.basicConstraints == -1 } ?: bundle.chain.first()
             TizenStudioCertificate.duids(leaf)
         }.getOrDefault(emptyList())
-        return (listOf(identity.duid) + listed).filter { it.isNotBlank() }.distinct()
+        return (listOf(identity.duid) + listed).filter { it.isNotBlank() && it.none(Char::isWhitespace) }.distinct()
     }
 
     private fun authorExpiry(identity: SigningIdentity): Instant? = runCatching {

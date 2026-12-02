@@ -65,6 +65,14 @@ class TizenInstaller(
         fun isPlatformIncompatibility(text: String): Boolean =
             Regex("install failed\\s*\\[\\s*(?:118019|118\\s*,\\s*-?19)\\s*]", RegexOption.IGNORE_CASE).containsMatchIn(text)
 
+        private val DUID = Regex("[A-Za-z0-9]{10,64}")
+
+        /**
+         * The DUID in the output of `getduid`; null when there is none. Some TVs (seen on the
+         * F6000F) print a message like "Failed open device: Operation not permitted" before it.
+         */
+        fun parseDuid(output: String): String? = output.lines().map { it.trim() }.firstOrNull(DUID::matches)
+
         /** The `platform_version` value from sdbd's capability output; null when it is missing. */
         fun parsePlatformVersion(output: String): String? =
             Regex("(?:^|[\\r\\n])\\s*platform_version\\s*[:=]\\s*(\\S+)", RegexOption.IGNORE_CASE)
@@ -119,8 +127,8 @@ class TizenInstaller(
 
     private fun readDuid(client: SdbClient): String {
         val duid = shell(client, "0 getduid", SdbClient.ShellOptions(timeoutMs = 10_000))
-            .lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.equals("closed", true) }
-            ?: throw InstallerException("Unable to read the Samsung TV DUID.")
+            .let(::parseDuid)
+            ?: throw InstallerException("The TV did not give its ID. Try again. If it keeps happening, ${TvNetwork.POWER_CYCLE}.")
         events.info("TV DUID: $duid")
         return duid
     }
