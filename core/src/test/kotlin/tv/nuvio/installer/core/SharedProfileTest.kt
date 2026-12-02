@@ -120,6 +120,31 @@ class SharedProfileTest {
     }
 
     @Test
+    fun renewingKeepsTheGivenAuthorAndItsTvs() {
+        val shared = author()
+        val a = identity(shared, "TV-A", lastInstall = "2026-01-01T00:00:00Z")
+        val b = identity(shared, "TV-B")
+        // Used more recently, but not the author this TV's certificate has.
+        val other = identity(author(), "TV-C", lastInstall = "2026-11-01T00:00:00Z")
+        val plan = SharedProfile.planFor(a, listOf(a, b, other), "TV-A")
+        assertSame(a, plan.base)
+        assertEquals(listOf("TV-A", "TV-B"), plan.duids)
+    }
+
+    @Test
+    fun theDeviceProfileIsSavedForEveryTv() {
+        val a = identity(author(), "TV-A")
+        val keys = TestCerts.keys()
+        val issued = cert("TizenSDK", "Partner CA", keys, caKeys, duids = listOf("TV-B", "TV-A"))
+        val pem = "-----BEGIN CERTIFICATE-----\n" + Base64.getMimeEncoder().encodeToString(issued.encoded) + "\n-----END CERTIFICATE-----\n"
+        val made = SamsungCertificates.assembleDistributor(a, keys, pem, "TV-B", partnerCa, profile = "<profile/>")
+        val saved = SharedProfile.identitiesToSave(made, "TV-B", listOf("TV-B", "TV-A")) { if (it == "TV-A") a else null }
+        assertEquals(listOf("TV-B", "TV-A"), saved.map { it.duid })
+        assertTrue(saved.all { DeviceProfile.of(it) == "<profile/>" && it.authorCert == a.authorCert })
+        assertNull(DeviceProfile.of(SamsungCertificates.assembleDistributor(a, keys, pem, "TV-B", partnerCa)))
+    }
+
+    @Test
     fun newDistributorKeepsTheAuthorByteIdentical() {
         val a = identity(author(), "TV-A", lastInstall = "2026-11-01T00:00:00Z")
         val keys = TestCerts.keys()
