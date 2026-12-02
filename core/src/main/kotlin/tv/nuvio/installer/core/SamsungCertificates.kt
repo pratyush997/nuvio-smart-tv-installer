@@ -43,6 +43,7 @@ class SamsungCertificates(private val caDirectory: File) {
             duid: String,
             partnerCa: X509Certificate,
             expectedDuids: List<String>? = null,
+            profile: String? = null,
         ): SigningIdentity {
             val cert = runCatching { parseCertificate(distributorPem.toByteArray()) }.getOrElse {
                 throw InstallerException("Samsung did not return a valid distributor certificate: ${distributorPem.take(300)}")
@@ -54,7 +55,7 @@ class SamsungCertificates(private val caDirectory: File) {
             }
             return base.copy(
                 distributorCert = Base64.getEncoder().encodeToString(Pkcs12.write(keys.private, listOf(cert, partnerCa), base.password)),
-                distributorXML = Base64.getEncoder().encodeToString(distributorPem.toByteArray()),
+                distributorXML = DeviceProfile.encode(profile),
                 duid = duid,
                 createdAt = Instant.now().toString(),
                 lastSuccessfulInstallAt = null,
@@ -66,6 +67,9 @@ class SamsungCertificates(private val caDirectory: File) {
         private const val FALLBACK_EXTENSION_URL = "https://download.tizen.org/sdk/extensions/tizen-certificate-extension_2.0.70.zip"
         private const val AUTHORS_URL = "https://svdca.samsungqbe.com/apis/v3/authors"
         private const val DISTRIBUTORS_URL = "https://svdca.samsungqbe.com/apis/v3/distributors"
+
+        /** Answers with the [DeviceProfile]; v3 answers the same request with the certificate. */
+        private const val PROFILES_URL = "https://svdca.samsungqbe.com/apis/v1/distributors"
         const val AUTHOR_CA = "vd_tizen_dev_author_ca.cer"
         const val PARTNER_CA = "vd_tizen_dev_partner2.crt"
         const val PUBLIC_CA = "vd_tizen_dev_public2.crt"
@@ -181,7 +185,8 @@ class SamsungCertificates(private val caDirectory: File) {
         val distributorKeys = rsaKeyPair()
 
         val authorPem = requestAuthor(access, authorKeys, events)
-        val distributorPem = requestDistributor(access, listOf(duid), distributorKeys, events)
+        val distributor = requestDistributor(access, listOf(duid), distributorKeys, events)
+        val distributorPem = distributor.pem
 
         val authorCa = ca(AUTHOR_CA)
         val partnerCa = ca(PARTNER_CA)
@@ -195,7 +200,7 @@ class SamsungCertificates(private val caDirectory: File) {
         val identity = SigningIdentity(
             authorCert = Base64.getEncoder().encodeToString(Pkcs12.write(authorKeys.private, listOf(authorCert, authorCa), password)),
             distributorCert = Base64.getEncoder().encodeToString(Pkcs12.write(distributorKeys.private, listOf(distributorCert, partnerCa), password)),
-            distributorXML = Base64.getEncoder().encodeToString(distributorPem.toByteArray()),
+            distributorXML = DeviceProfile.encode(distributor.profile),
             password = password,
             duid = duid,
             createdAt = Instant.now().toString(),
@@ -222,8 +227,10 @@ class SamsungCertificates(private val caDirectory: File) {
             else "Creating one Samsung certificate for your ${duids.size} TVs, with your existing author key."
         )
         val distributorKeys = rsaKeyPair()
-        val distributorPem = requestDistributor(access, duids, distributorKeys, events)
-        return assembleDistributor(base, distributorKeys, distributorPem, duids.first(), ca(PARTNER_CA), expectedDuids = duids)
+        val distributor = requestDistributor(access, duids, distributorKeys, events)
+        return assembleDistributor(
+            base, distributorKeys, distributor.pem, duids.first(), ca(PARTNER_CA), expectedDuids = duids, profile = distributor.profile,
+        )
     }
 
     /**
@@ -251,7 +258,10 @@ class SamsungCertificates(private val caDirectory: File) {
         )
     }
 
-    private fun requestDistributor(access: SamsungAccess, duids: List<String>, keys: KeyPair, events: InstallerEvents): String {
+    /** A distributor certificate, and the device profile for it when Samsung gave one. */
+    private class Distributor(val pem: String, val profile: String?)
+
+    private fun requestDistributor(access: SamsungAccess, duids: List<String>, keys: KeyPair, events: InstallerEvents): Distributor {
         val names = listOf(GeneralName(GeneralName.uniformResourceIdentifier, "URN:tizen:packageid=")) +
             duids.map { GeneralName(GeneralName.uniformResourceIdentifier, "URN:tizen:deviceid=$it") }
         val extensions = ExtensionsGenerator().apply {
@@ -263,11 +273,17 @@ class SamsungCertificates(private val caDirectory: File) {
         ).addAttribute(PKCSObjectIdentifiers.pkcs_9_at_extensionRequest, extensions)
             .build(JcaContentSignerBuilder("SHA512withRSA").build(keys.private))
         val common = listOf("access_token" to access.accessToken, "user_id" to access.userId, "platform" to "VD")
-        return Http.postMultipart(
-            DISTRIBUTORS_URL, common + listOf("privilege_level" to "Partner", "developer_type" to "Individual"),
+        fun post(url: String, what: String) = Http.postMultipart(
+            url, common + listOf("privilege_level" to "Partner", "developer_type" to "Individual"),
             listOf(Http.FilePart("csr", "distributor.csr", "application/octet-stream", pem("CERTIFICATE REQUEST", csr.encoded))),
-            "Samsung distributor certificate request", events
+            what, events
         )
+        val pem = post(DISTRIBUTORS_URL, "Samsung distributor certificate request")
+        // Only TVs up to Tizen 4.0 need the profile, so the certificate is kept without it.
+        val profile = runCatching { post(PROFILES_URL, "Samsung device profile request") }
+            .onFailure { events.info("Samsung did not give a device profile, which TVs from 2018 and older need. ${it.message}") }
+            .getOrNull()?.takeIf(DeviceProfile::isProfile)
+        return Distributor(pem, profile)
     }
 
     private fun rsaKeyPair(): KeyPair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()

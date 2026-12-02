@@ -252,39 +252,63 @@ class TizenInstaller(
 
             var lastError: Exception? = null
             for ((index, identity) in candidates.withIndex()) {
-                // Nothing from the package in the name: it could point outside the work folder.
-                val signed = File(workDirectory, "signed/package-signed.${kind.extension}")
                 try {
                     events.info("Signing the package${if (candidates.size > 1) " (certificate ${index + 1}/${candidates.size})" else ""}...")
-                    TizenSigner.signWgt(file, signed, identity.author(), identity.distributor())
-                    events.success("Package signed.")
-                    events.stage(InstallStage.UPLOAD)
-                    val remote = upload(client, signed, kind)
-                    events.stage(InstallStage.INSTALL)
-                    installUploaded(client, metadata, remote, target)
-                    identities.save(
-                        identity.copy(
-                            duid = duid,
-                            lastSuccessfulInstallAt = java.time.Instant.now().toString(),
-                            lastSuccessfulPackageId = metadata.packageId,
-                        )
-                    )
-                    events.success("${"${target.label} ${metadata.version}".trim()} is installed. Open it from the TV's Apps screen.")
+                    installSigned(client, file, kind, metadata, target, identity, duid, platform)
                     return
                 } catch (e: Exception) {
                     lastError = e
-                    val rejected = e is InstallerException && isCertificateRejection(e.message.orEmpty())
-                    if (rejected && index + 1 < candidates.size) {
-                        events.info("The TV rejected this certificate; trying the next saved one.")
-                        continue
-                    }
-                    if (rejected && installed != null) throw CertificatePreflight.rejectedUpdate(installed, e, target)
-                    throw e
-                } finally {
-                    signed.delete()
+                    if (!isRejected(e)) throw e
+                    if (index + 1 < candidates.size) events.info("The TV rejected this certificate; trying the next saved one.")
                 }
             }
-            throw lastError ?: InstallerException("Installation failed.")
+
+            // Saved before 1.6.2, without the device profile this old TV wants: get one for the same author.
+            val preferred = candidates.first()
+            if (allowSignIn && DeviceProfile.required(platform) && DeviceProfile.of(preferred) == null) {
+                events.stage(InstallStage.SIGN)
+                events.info("This TV wants the certificate registered on it first. Getting a new one from Samsung with the same author key.")
+                val renewed = requestIdentity(SharedProfile.planFor(preferred, identities.all().map { it.second }, duid), duid)
+                try {
+                    if (DeviceProfile.of(renewed) == null) throw lastError ?: InstallerException("Installation failed.")
+                    installSigned(client, file, kind, metadata, target, renewed, duid, platform)
+                    return
+                } catch (e: Exception) {
+                    if (!isRejected(e)) throw e
+                    lastError = e
+                }
+            }
+            val error = lastError ?: InstallerException("Installation failed.")
+            throw if (installed != null) CertificatePreflight.rejectedUpdate(installed, error, target) else error
+        }
+    }
+
+    private fun isRejected(e: Exception) = e is InstallerException && isCertificateRejection(e.message.orEmpty())
+
+    /** Signs [file] with [identity], uploads and installs it, and remembers that [identity] worked. */
+    private fun installSigned(
+        client: SdbClient, file: File, kind: PackageKind, metadata: PackageMetadata, target: InstallTarget,
+        identity: SigningIdentity, duid: String, platform: String,
+    ) {
+        // Nothing from the package in the name: it could point outside the work folder.
+        val signed = File(workDirectory, "signed/package-signed.${kind.extension}")
+        try {
+            TizenSigner.signWgt(file, signed, identity.author(), identity.distributor())
+            events.success("Package signed.")
+            events.stage(InstallStage.UPLOAD)
+            val remote = upload(client, signed, kind, DeviceProfile.of(identity)?.takeIf { DeviceProfile.shouldUpload(platform) })
+            events.stage(InstallStage.INSTALL)
+            installUploaded(client, metadata, remote, target)
+            identities.save(
+                identity.copy(
+                    duid = duid,
+                    lastSuccessfulInstallAt = java.time.Instant.now().toString(),
+                    lastSuccessfulPackageId = metadata.packageId,
+                )
+            )
+            events.success("${"${target.label} ${metadata.version}".trim()} is installed. Open it from the TV's Apps screen.")
+        } finally {
+            signed.delete()
         }
     }
 
@@ -334,8 +358,11 @@ class TizenInstaller(
      */
     private fun createIdentity(duid: String): SigningIdentity {
         events.info("No certificate for this TV yet.")
-        val saved = identities.all().map { it.second }
-        val plan = SharedProfile.plan(saved, duid)
+        return requestIdentity(SharedProfile.plan(identities.all().map { it.second }, duid), duid)
+    }
+
+    /** Asks Samsung for what [plan] says and saves it for every TV it covers. Returns [duid]'s. */
+    private fun requestIdentity(plan: SharedProfile.Plan, duid: String): SigningIdentity {
         val base = plan.base
         val identity = session.withAccess(events, signIn = ::signIn) { access ->
             if (base != null) certificates.createDistributor(access, plan.duids, base, events)
@@ -378,14 +405,22 @@ class TizenInstaller(
         return access
     }
 
-    /** Uploads [signed] and returns where it is on the TV. A .tpk must keep its extension there. */
-    private fun upload(client: SdbClient, signed: File, kind: PackageKind): String {
+    /**
+     * Uploads [signed] and returns where it is on the TV. A .tpk must keep its extension there.
+     * [profile] is uploaded first, see [DeviceProfile].
+     */
+    private fun upload(client: SdbClient, signed: File, kind: PackageKind, profile: String?): String {
         val remote = "$REMOTE_DIR/nuvio-package.${kind.extension}"
         val setup = runCatching { shell(client, "0 mkdir -p $REMOTE_DIR", SdbClient.ShellOptions(noOutputSuccessMs = 1500)) }.getOrDefault("closed")
         if (!isClosedOutput(setup)) {
             runCatching { shell(client, "0 rm -f $remote", SdbClient.ShellOptions(noOutputSuccessMs = 1500)) }
         } else {
             events.info("The TV closed the folder setup command; continuing with the upload.")
+        }
+        if (profile != null) {
+            runCatching { client.push("$REMOTE_DIR/device-profile.xml", profile.toByteArray()) }
+                .onSuccess { events.info("Sent the TV the file that registers your certificate on it.") }
+                .onFailure { events.info("Could not register the certificate on the TV; continuing. ${it.message}") }
         }
         val size = signed.length()
         events.command("$ push ${signed.name} $remote")

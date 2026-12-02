@@ -55,8 +55,14 @@ object SharedProfile {
                 .thenBy { list -> list.maxOf { it.createdAt } }
         )
         val base = group.maxWith(compareBy<SigningIdentity> { it.lastSuccessfulInstallAt.orEmpty() }.thenBy { it.createdAt })
+        return planFor(base, group, duid)
+    }
+
+    /** What to ask Samsung for to give [duid] a new distributor certificate with the author of [base]. */
+    fun planFor(base: SigningIdentity, saved: List<SigningIdentity>, duid: String): Plan {
         // Most recently used TVs first, so the oldest drop off when there are more than 10.
-        val others = group.sortedByDescending { it.lastSuccessfulInstallAt.orEmpty() }.flatMap(::duidsOf)
+        val others = saved.filter { it.isUsable && it.fingerprint == base.fingerprint }
+            .sortedByDescending { it.lastSuccessfulInstallAt.orEmpty() }.flatMap(::duidsOf)
         return Plan(base, (listOf(duid) + others).distinct().take(MAX_TVS))
     }
 
