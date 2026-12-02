@@ -8,6 +8,7 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 - Installing failed with `118, -12` on some TVs (seen on the Samsung F6000F): the TV prints a message before its ID, and the app made the certificate for that message. The app now reads the ID itself and makes a new certificate on the next install. The TV's ID is also hidden in bug reports on those TVs again (#24, #26).
 - "Not listed on the TV" after an install that finished: the app stopped reading the TV's app list after half a second of silence, which can cut it short on older TVs. It now waits longer and checks up to 3 times, and the activity says how many apps the TV listed (#22).
 - "An automatic Nuvio update is running on the TV" when none was: an install left at the Samsung sign-in kept waiting for up to 5 minutes after the app was closed. Closing the app now ends the sign-in, and the message says whether an automatic update or another install is running (#26).
+- Samsung sign-in could end with the browser saying the page "took too long to respond", probably because Android paused the app while the browser was in front. The app now keeps running during the sign-in, with a "Waiting for Samsung sign-in" notification (#25).
 
 ## [1.6.1] - 2026-11-19
 
