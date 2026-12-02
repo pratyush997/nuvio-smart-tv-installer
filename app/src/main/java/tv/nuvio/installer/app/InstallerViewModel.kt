@@ -930,6 +930,8 @@ class InstallerViewModel(application: Application) : AndroidViewModel(applicatio
         }
 
         override fun waitingForLogin(waiting: Boolean) {
+            // Right away, while the app is still on screen: the browser opens next.
+            if (waiting) SignInService.start(getApplication()) else SignInService.stop()
             viewModelScope.launch(Dispatchers.Main) { waitingForLogin = waiting }
         }
     }

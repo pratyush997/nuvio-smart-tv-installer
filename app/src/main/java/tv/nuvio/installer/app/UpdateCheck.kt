@@ -240,6 +240,7 @@ object UpdateCheck {
     private const val CHANNEL_NUVIO = "nuvio-updates"
     private const val CHANNEL_APP = "app-updates"
     private const val CHANNEL_CERT = "certificate"
+    private const val CHANNEL_SIGN_IN = "samsung-sign-in"
     /** The one channel versions up to 1.5 used for everything. */
     private const val OLD_CHANNEL = "updates"
     private const val NOTIFICATION_ID = 1
@@ -287,7 +288,7 @@ object UpdateCheck {
      * Call again when automatic updates are turned on or off.
      */
     fun schedule(context: Context, autoUpdate: Boolean) {
-        // So the three kinds show in the phone's notification settings from the first start.
+        // So the kinds show in the phone's notification settings from the first start.
         channels(context)
         val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
         val work = WorkManager.getInstance(context)
@@ -307,9 +308,17 @@ object UpdateCheck {
                 .apply { description = "A new version of this app is out." },
             NotificationChannel(CHANNEL_CERT, "Certificate reminders", NotificationManager.IMPORTANCE_DEFAULT)
                 .apply { description = "Your TV's certificate is about to run out." },
+            NotificationChannel(CHANNEL_SIGN_IN, "Samsung sign-in", NotificationManager.IMPORTANCE_LOW)
+                .apply { description = "Shown while you sign in to Samsung in the browser." },
         ))
         manager.deleteNotificationChannel(OLD_CHANNEL)
         return manager
+    }
+
+    /** The channel of [SignInService]'s notification, created if needed. */
+    fun signInChannel(context: Context): String {
+        channels(context)
+        return CHANNEL_SIGN_IN
     }
 
     fun canNotify(context: Context): Boolean {
