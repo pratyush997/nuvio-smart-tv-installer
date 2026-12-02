@@ -17,6 +17,7 @@ import java.net.SocketException
 import java.net.URLDecoder
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 /** A Samsung sign-in. [expiresInSeconds] is how long Samsung says the token is valid, when it says. */
@@ -31,13 +32,20 @@ class SamsungLoginServer(
     private val port: Int = 4794,
     /** Optional link shown on the success page to return to the app (e.g. a custom-scheme URL). */
     private val returnUrl: String? = null,
+    /** Told what happens while waiting, for the activity log. Never gets sign-in data. */
+    private val onEvent: (String) -> Unit = {},
 ) : AutoCloseable {
     companion object {
         const val AUTH_URL = "https://account.samsung.com/mobile/account/check.do?serviceID=v285zxnl3h&actionID=StartOAuth2" +
             "&accessToken=Y&redirect_uri=http://localhost:4794/signin/callback"
+
+        /** How often [await] looks at the clock, and how late it must be to say the app was paused. */
+        private const val TICK_MS = 1_000L
+        private const val PAUSED_MS = 4_000L
         private val lenientJson = Json { isLenient = true; ignoreUnknownKeys = true }
     }
 
+    private val visits = AtomicInteger()
     private val sockets = ArrayList<ServerSocket>()
     private val result = AtomicReference<SamsungAccess?>()
     private val done = CountDownLatch(1)
@@ -58,6 +66,7 @@ class SamsungLoginServer(
             v6.bind(InetSocketAddress(InetAddress.getByName("::1"), port))
             sockets += v6
         }
+        onEvent("Waiting for the browser on port $port (${sockets.joinToString(" and ") { it.inetAddress.hostAddress.orEmpty() }}).")
         for (server in sockets) {
             Thread({ acceptLoop(server) }, "samsung-login-$port").apply { isDaemon = true }.start()
         }
@@ -65,7 +74,20 @@ class SamsungLoginServer(
 
     /** Blocks until the Samsung login completes, or throws on timeout / cancellation. */
     fun await(timeoutMs: Long = 5 * 60_000): SamsungAccess {
-        if (!done.await(timeoutMs, TimeUnit.MILLISECONDS)) {
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
+        var last = System.nanoTime()
+        var finished = false
+        while (!finished) {
+            val left = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())
+            if (left <= 0) break
+            finished = done.await(minOf(left, TICK_MS), TimeUnit.MILLISECONDS)
+            val now = System.nanoTime()
+            val late = TimeUnit.NANOSECONDS.toMillis(now - last) - TICK_MS
+            if (late > PAUSED_MS) onEvent("Android paused the app for about ${late / 1000} seconds during the sign-in.")
+            last = now
+        }
+        if (!finished) {
+            onEvent("No sign-in arrived. Times the browser reached the app: ${visits.get()}.")
             throw InstallerException("Samsung sign-in timed out. Try again and finish signing in within 5 minutes.")
         }
         return result.get() ?: throw InstallerException("Samsung sign-in was cancelled.")
@@ -120,6 +142,11 @@ class SamsungLoginServer(
         val alreadyDone = result.get() != null
         if (access != null && !alreadyDone) result.set(access)
         val authorized = access != null || alreadyDone
+        val path = target.substringBefore('?').take(60)
+        if (path != "/favicon.ico") {
+            visits.incrementAndGet()
+            onEvent("The browser reached the app: $method $path, ${if (access != null) "with" else "without"} a sign-in.")
+        }
         val html = page(authorized)
         val bytes = html.toByteArray(Charsets.UTF_8)
         val status = if (authorized || method != "POST") "200 OK" else "400 Bad Request"

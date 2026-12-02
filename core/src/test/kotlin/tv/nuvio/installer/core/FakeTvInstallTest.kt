@@ -114,6 +114,7 @@ class FakeTvInstallTest {
         assertEquals(listOf("package", "reject", "reject", "profile", "package", "install"), tv.actions)
         assertEquals(listOf("distributor", "profile"), samsung.requests)
         assertEquals(old.authorCert, saved().single().authorCert)
+        assertTrue("Certificate: made 2026-11-01, lists this TV: yes, registration file: no, installed on this TV before: no." in log)
         assertNotNull(DeviceProfile.of(saved().single()))
     }
 

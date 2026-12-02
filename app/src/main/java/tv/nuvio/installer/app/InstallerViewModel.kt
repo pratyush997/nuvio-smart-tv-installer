@@ -75,8 +75,17 @@ import java.io.File
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.time.Instant
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 
-data class LogLine(val level: LogLevel, val text: String)
+data class LogLine(val level: LogLevel, val text: String, val time: LocalTime = LocalTime.now()) {
+    /** As copied and reported: "[info 14:03:05] text". */
+    val line: String get() = "[${level.name.lowercase()} ${time.format(TIME)}] $text"
+
+    private companion object {
+        val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")
+    }
+}
 
 sealed interface PackageSource {
     val version: String
@@ -931,7 +940,12 @@ class InstallerViewModel(application: Application) : AndroidViewModel(applicatio
 
         override fun waitingForLogin(waiting: Boolean) {
             // Right away, while the app is still on screen: the browser opens next.
-            if (waiting) SignInService.start(getApplication()) else SignInService.stop()
+            if (waiting) {
+                SignInService.start(getApplication())
+                    .onFailure { log(LogLevel.INFO, "Android did not let the app stay awake for the sign-in: ${it.message}") }
+            } else {
+                SignInService.stop()
+            }
             viewModelScope.launch(Dispatchers.Main) { waitingForLogin = waiting }
         }
     }
@@ -1641,6 +1655,12 @@ class InstallerViewModel(application: Application) : AndroidViewModel(applicatio
             tv = tv,
             nuvioOnTv = listOfNotNull(installedVersion, "Nuvio Legacy".takeIf { tvInfo?.app(NuvioApp.LEGACY) != null }).joinToString(", "),
         )
+        val lines = reportLines(300)
+        return BugReport.text(info, lines) to BugReport.issueUrl(UpdateCheck.APP_REPO, info, lines)
+    }
+
+    /** The newest [count] log lines, with TV IDs, tokens and e-mail addresses taken out. */
+    private fun reportLines(count: Int): List<String> {
         val secrets = buildList {
             identityStore.all().forEach { add(it.second.duid) }
             tvInfo?.duid?.let(::add)
@@ -1648,11 +1668,11 @@ class InstallerViewModel(application: Application) : AndroidViewModel(applicatio
             savedTvs.forEach { tv -> tv.duid?.let(::add); tv.id?.let(::add) }
             prefs.all.filterKeys { it.startsWith("remoteToken:") }.values.forEach { (it as? String)?.let(::add) }
         }.filter { it.isNotBlank() }.distinct()
-        val lines = log.takeLast(300).map { BugReport.redact("[${it.level.name.lowercase()}] ${it.text}", secrets) }
-        return BugReport.text(info, lines) to BugReport.issueUrl(UpdateCheck.APP_REPO, info, lines)
+        return log.takeLast(count).map { BugReport.redact(it.line, secrets) }
     }
 
-    fun logText(): String = log.joinToString("\n") { "[${it.level.name.lowercase()}] ${it.text}" }
+    /** For the log's Copy button: people paste it into public bug reports. */
+    fun logText(): String = reportLines(log.size).joinToString("\n")
 
     fun clearLog() = log.clear()
 

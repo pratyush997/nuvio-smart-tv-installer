@@ -290,7 +290,11 @@ class SamsungCertificates internal constructor(
         // Only TVs up to Tizen 4.0 need the profile, so the certificate is kept without it.
         val profile = runCatching { post(PROFILES_PATH, "Samsung device profile request") }
             .onFailure { events.info("Samsung did not give a device profile, which TVs from 2018 and older need. ${it.message}") }
-            .getOrNull()?.takeIf(DeviceProfile::isProfile)
+            .getOrNull()
+        if (profile != null && !DeviceProfile.isProfile(profile)) {
+            events.info("Samsung's device profile reply is not a profile (${profile.length} characters, starts with \"${profile.trimStart().take(12)}\").")
+            return Distributor(pem, null)
+        }
         return Distributor(pem, profile)
     }
 
