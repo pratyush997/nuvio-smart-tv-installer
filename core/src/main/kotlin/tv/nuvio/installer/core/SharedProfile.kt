@@ -32,7 +32,7 @@ object SharedProfile {
             val leaf = bundle.chain.firstOrNull { it.basicConstraints == -1 } ?: bundle.chain.first()
             TizenStudioCertificate.duids(leaf)
         }.getOrDefault(emptyList())
-        return (listOf(identity.duid) + listed).filter { it.isNotBlank() && it.none(Char::isWhitespace) }.distinct()
+        return (listOf(identity.duid) + listed).filter { it.isNotBlank() && it.all { c -> c.isLetterOrDigit() || c == '-' } }.distinct()
     }
 
     private fun authorExpiry(identity: SigningIdentity): Instant? = runCatching {

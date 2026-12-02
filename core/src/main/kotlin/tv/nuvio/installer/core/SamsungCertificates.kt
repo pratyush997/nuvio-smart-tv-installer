@@ -30,7 +30,14 @@ import javax.xml.parsers.DocumentBuilderFactory
  * does: generate key pairs, send CSRs to Samsung's VD CA with the user's Samsung account token,
  * and bundle the issued certificates with Samsung's intermediate CAs.
  */
-class SamsungCertificates(private val caDirectory: File) {
+class SamsungCertificates internal constructor(
+    private val caDirectory: File,
+    /** Samsung's certificate service; tests use their own. */
+    private val api: String,
+    private val extensionIndex: String,
+) {
+    constructor(caDirectory: File) : this(caDirectory, API, EXTENSION_INFO_URL)
+
     companion object {
         /**
          * Builds the identity for a new distributor certificate: the author bundle and password of
@@ -65,11 +72,12 @@ class SamsungCertificates(private val caDirectory: File) {
 
         private const val EXTENSION_INFO_URL = "https://download.tizen.org/sdk/tizenstudio/official/extension_info.xml"
         private const val FALLBACK_EXTENSION_URL = "https://download.tizen.org/sdk/extensions/tizen-certificate-extension_2.0.70.zip"
-        private const val AUTHORS_URL = "https://svdca.samsungqbe.com/apis/v3/authors"
-        private const val DISTRIBUTORS_URL = "https://svdca.samsungqbe.com/apis/v3/distributors"
+        private const val API = "https://svdca.samsungqbe.com"
+        private const val AUTHORS_PATH = "/apis/v3/authors"
+        private const val DISTRIBUTORS_PATH = "/apis/v3/distributors"
 
         /** Answers with the [DeviceProfile]; v3 answers the same request with the certificate. */
-        private const val PROFILES_URL = "https://svdca.samsungqbe.com/apis/v1/distributors"
+        private const val PROFILES_PATH = "/apis/v1/distributors"
         const val AUTHOR_CA = "vd_tizen_dev_author_ca.cer"
         const val PARTNER_CA = "vd_tizen_dev_partner2.crt"
         const val PUBLIC_CA = "vd_tizen_dev_public2.crt"
@@ -135,7 +143,7 @@ class SamsungCertificates(private val caDirectory: File) {
     }
 
     private fun latestExtensionUrl(events: InstallerEvents): String {
-        val xml = Http.getText(EXTENSION_INFO_URL, events = events)
+        val xml = Http.getText(extensionIndex, events = events)
         val factory = DocumentBuilderFactory.newInstance()
         val doc = factory.newDocumentBuilder().parse(ByteArrayInputStream(xml.toByteArray(Charsets.UTF_8)))
         val extensions = doc.getElementsByTagName("extension")
@@ -252,7 +260,7 @@ class SamsungCertificates(private val caDirectory: File) {
         ).build(JcaContentSignerBuilder("SHA512withRSA").build(keys.private))
         val common = listOf("access_token" to access.accessToken, "user_id" to access.userId, "platform" to "VD")
         return Http.postMultipart(
-            AUTHORS_URL, common,
+            api + AUTHORS_PATH, common,
             listOf(Http.FilePart("csr", "author.csr", "application/octet-stream", pem("CERTIFICATE REQUEST", csr.encoded))),
             "Samsung author certificate request", events
         )
@@ -273,14 +281,14 @@ class SamsungCertificates(private val caDirectory: File) {
         ).addAttribute(PKCSObjectIdentifiers.pkcs_9_at_extensionRequest, extensions)
             .build(JcaContentSignerBuilder("SHA512withRSA").build(keys.private))
         val common = listOf("access_token" to access.accessToken, "user_id" to access.userId, "platform" to "VD")
-        fun post(url: String, what: String) = Http.postMultipart(
-            url, common + listOf("privilege_level" to "Partner", "developer_type" to "Individual"),
+        fun post(path: String, what: String) = Http.postMultipart(
+            api + path, common + listOf("privilege_level" to "Partner", "developer_type" to "Individual"),
             listOf(Http.FilePart("csr", "distributor.csr", "application/octet-stream", pem("CERTIFICATE REQUEST", csr.encoded))),
             what, events
         )
-        val pem = post(DISTRIBUTORS_URL, "Samsung distributor certificate request")
+        val pem = post(DISTRIBUTORS_PATH, "Samsung distributor certificate request")
         // Only TVs up to Tizen 4.0 need the profile, so the certificate is kept without it.
-        val profile = runCatching { post(PROFILES_URL, "Samsung device profile request") }
+        val profile = runCatching { post(PROFILES_PATH, "Samsung device profile request") }
             .onFailure { events.info("Samsung did not give a device profile, which TVs from 2018 and older need. ${it.message}") }
             .getOrNull()?.takeIf(DeviceProfile::isProfile)
         return Distributor(pem, profile)

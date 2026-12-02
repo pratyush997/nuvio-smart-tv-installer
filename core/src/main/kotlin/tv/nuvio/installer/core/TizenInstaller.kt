@@ -48,6 +48,7 @@ class TizenInstaller(
     private val loginReturnUrl: String? = null,
     /** Shared between installers so one Samsung sign-in covers several TVs. */
     private val session: SamsungSession = SamsungSession(),
+    private val sdbPort: Int = SdbClient.DEFAULT_PORT,
 ) {
     companion object {
         val NUVIO_IDS = NuvioApp.TV.ids
@@ -120,8 +121,8 @@ class TizenInstaller(
     // ------------------------------------------------------------------ TV helpers
 
     private fun connect(ip: String): SdbClient {
-        events.info("Connecting to Samsung TV $ip:${SdbClient.DEFAULT_PORT}...")
-        val client = SdbClient.connect(ip.trim())
+        events.info("Connecting to Samsung TV $ip:$sdbPort...")
+        val client = SdbClient.connect(ip.trim(), sdbPort)
         events.success("Connected to the TV.")
         return client
     }
