@@ -71,6 +71,15 @@ class CoreTest {
     }
 
     @Test
+    fun installProgressTakesTwoLines() {
+        val output = "app_id[x] install start\napp_id[x] installing[7]\napp_id[x] installing[50]\napp_id[x] installing[100]\napp_id[x] install completed"
+        assertEquals("app_id[x] install start\napp_id[x] installing[7]\napp_id[x] installing[100]\napp_id[x] install completed", TizenInstaller.foldProgress(output))
+        // A failure is never folded away.
+        val failed = "app_id[x] installing[7]\napp_id[x] installing[23]\napp_id[x] install failed[118012]"
+        assertEquals(failed, TizenInstaller.foldProgress(failed))
+    }
+
+    @Test
     fun appListAndVersions() {
         val sep = "---------------------------------------------------------------------------------------------"
         val output = "$sep\napp_tizen_id        = NuvioTV001.NuvioTV\napp_id      = NuvioTV001.NuvioTV\napp_version = 1.3.9\n$sep\napp_id = other.app\n$sep\n"

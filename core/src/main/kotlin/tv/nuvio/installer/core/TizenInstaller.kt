@@ -74,6 +74,28 @@ class TizenInstaller(
         private const val VERIFY_ATTEMPTS = 3
         private const val VERIFY_PAUSE_MS = 2_000L
 
+        private val PROGRESS = Regex("installing\\s*\\[\\d+]", RegexOption.IGNORE_CASE)
+
+        /** Keeps only the first and last of the TV's "installing[7]", "installing[10]", … lines. */
+        internal fun foldProgress(output: String): String {
+            val lines = output.lines()
+            return lines.filterIndexed { i, line ->
+                !PROGRESS.containsMatchIn(line) ||
+                    !PROGRESS.containsMatchIn(lines.getOrElse(i - 1) { "" }) || !PROGRESS.containsMatchIn(lines.getOrElse(i + 1) { "" })
+            }.joinToString("\n")
+        }
+
+        /** What a bug report needs to know about a certificate. */
+        internal fun describe(identity: SigningIdentity, duid: String): String {
+            val listed = runCatching {
+                val chain = identity.distributor().chain
+                duid in TizenStudioCertificate.duids(chain.firstOrNull { it.basicConstraints == -1 } ?: chain.first())
+            }.getOrNull()
+            fun yesNo(value: Boolean?) = when (value) { true -> "yes"; false -> "no"; null -> "unknown" }
+            return "Certificate: made ${identity.createdAt.take(10).ifBlank { "(unknown)" }}, lists this TV: ${yesNo(listed)}, " +
+                "registration file: ${yesNo(DeviceProfile.of(identity) != null)}, installed on this TV before: ${yesNo(identity.lastSuccessfulInstallAt != null)}."
+        }
+
         private val DUID = Regex("[A-Za-z0-9]{10,64}")
 
         /**
@@ -130,7 +152,7 @@ class TizenInstaller(
     private fun shell(client: SdbClient, command: String, options: SdbClient.ShellOptions = SdbClient.ShellOptions(), log: Boolean = true): String {
         events.command("$ $command")
         val output = client.shell(command, options)
-        if (log && output.isNotBlank()) events.output(output.trimEnd())
+        if (log && output.isNotBlank()) events.output(foldProgress(output.trimEnd()))
         return output
     }
 
@@ -294,6 +316,7 @@ class TizenInstaller(
         // Nothing from the package in the name: it could point outside the work folder.
         val signed = File(workDirectory, "signed/package-signed.${kind.extension}")
         try {
+            events.info(describe(identity, duid))
             TizenSigner.signWgt(file, signed, identity.author(), identity.distributor())
             events.success("Package signed.")
             events.stage(InstallStage.UPLOAD)
@@ -392,7 +415,7 @@ class TizenInstaller(
 
     private fun signIn(reason: String = "Sign in with your Samsung account to create the certificate."): SamsungAccess {
         events.info(reason)
-        val access = session.signIn(SamsungLoginServer(returnUrl = loginReturnUrl)) {
+        val access = session.signIn(SamsungLoginServer(returnUrl = loginReturnUrl, onEvent = events::info)) {
             it.start()
             events.waitingForLogin(true)
             try {

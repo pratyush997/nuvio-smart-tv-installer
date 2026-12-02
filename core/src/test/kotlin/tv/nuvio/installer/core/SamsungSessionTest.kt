@@ -131,6 +131,30 @@ class SamsungSessionTest {
     }
 
     @Test
+    fun theLogSaysWhetherTheBrowserCameBackWithoutTheSignIn() {
+        val port = java.net.ServerSocket(0).use { it.localPort }
+        val log = java.util.Collections.synchronizedList(ArrayList<String>())
+        SamsungLoginServer(port, onEvent = { log += it }).use { server ->
+            server.start()
+            java.net.URL("http://127.0.0.1:$port/signin/callback?access_token=secret-token&userId=u1").readText()
+            assertEquals("secret-token", server.await(5_000).accessToken)
+        }
+        assertEquals("The browser reached the app: GET /signin/callback, with a sign-in.", log.last())
+        assertEquals(0, log.count { "secret-token" in it || "u1" in it })
+    }
+
+    @Test
+    fun aSignInThatNeverArrivesSaysSo() {
+        val port = java.net.ServerSocket(0).use { it.localPort }
+        val log = ArrayList<String>()
+        SamsungLoginServer(port, onEvent = { log += it }).use { server ->
+            server.start()
+            assertEquals(true, runCatching { server.await(1_200) }.exceptionOrNull()?.message?.contains("timed out"))
+        }
+        assertEquals("No sign-in arrived. Times the browser reached the app: 0.", log.last())
+    }
+
+    @Test
     fun closingEndsAWaitingSignInAndRefusesNewOnes() {
         val session = SamsungSession()
         val waiting = java.util.concurrent.CountDownLatch(1)

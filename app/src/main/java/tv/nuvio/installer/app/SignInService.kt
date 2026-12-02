@@ -24,9 +24,9 @@ class SignInService : Service() {
         @Volatile private var running: SignInService? = null
 
         /** Call while the app is on screen: Android refuses it from the background. */
-        fun start(context: Context) {
+        fun start(context: Context): Result<Unit> {
             wanted = true
-            runCatching { context.startForegroundService(Intent(context, SignInService::class.java)) }
+            return runCatching { context.startForegroundService(Intent(context, SignInService::class.java)) }.map { }
         }
 
         /** Before [onStartCommand] ran there is nothing to stop yet; it then stops by itself. */

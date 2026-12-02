@@ -39,5 +39,7 @@ body:
     id: log
     attributes:
       label: Activity log
-      description: In the app, open **Activity log** and tap **Copy**. Remove anything you consider private.
+      description: In the app, open **Activity log** and tap **Copy** right after the problem. Without it the cause usually cannot be found. Remove anything you consider private.
       render: text
+    validations:
+      required: true

@@ -10,6 +10,10 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 - "An automatic Nuvio update is running on the TV" when none was: an install left at the Samsung sign-in kept waiting for up to 5 minutes after the app was closed. Closing the app now ends the sign-in, and the message says whether an automatic update or another install is running (#26).
 - Samsung sign-in could end with the browser saying the page "took too long to respond", probably because Android paused the app while the browser was in front. The app now keeps running during the sign-in, with a "Waiting for Samsung sign-in" notification (#25).
 - Every install failed with `118012` on some TVs from 2018 (Tizen 4.0): those TVs want the certificate registered on them first, which the app never did. It now gets the registration file from Samsung with the certificate and sends it before each install. A certificate saved earlier is renewed, with the same author key, when such a TV rejects it; that can ask you to sign in again (NuvioMedia/NuvioTVSmart#1817).
+- Copying the activity log now hides TV IDs, sign-in tokens and e-mail addresses, as **Report a problem** already did.
+
+### Changed
+- The activity log says more when something fails: the time of each line, what the TV's certificate covers, whether the browser came back from the Samsung sign-in, and whether Android paused the app meanwhile. The TV's install progress takes two lines, so it no longer pushes the rest out of a bug report.
 
 ## [1.6.1] - 2026-11-19
 
