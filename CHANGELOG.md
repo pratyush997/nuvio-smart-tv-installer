@@ -2,6 +2,13 @@
 
 All notable changes to this project are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- Nuvio TV 1.6.2 and newer would not install or update. Every attempt stopped with "Samsung WGT is missing the local Tizen Plugin Web Service contract: PluginService canonical relative plugin-http loader, PluginService fixed port 2711." Since 1.6.2, Nuvio TV keeps its background services in new files (`plugin-service.cjs`, `enginefs-service.cjs`, run through `loader.cjs`), and the app was still checking the old ones. It now checks the new files, as the desktop installer does (#34, #35, #36, #37, #38, #40, #41, #42, #43, #44).
+- An install could end with three "Software caused connection abort" errors even though it had worked: the TV closed the connection during the install. The app now connects again and waits for the new version to show up on the TV. It also no longer retries on a connection that is already closed (#37).
+- A TV that had just woken up could take more than 10 seconds to give its ID. The app then told you to unplug the TV, but a refresh would have worked. It now asks the TV a second time before giving up (#44).
+
 ## [1.6.2] - 2026-12-02
 
 ### Fixed
