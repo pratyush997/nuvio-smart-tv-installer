@@ -44,7 +44,7 @@ class FakeTvInstallTest {
         }
     }
 
-    private fun install(tv: FakeTv, samsung: FakeSamsung, allowSignIn: Boolean = true) {
+    private fun install(tv: FakeTv, samsung: FakeSamsung, allowSignIn: Boolean = true, dropWaitMs: Long = 90_000) {
         val events = object : InstallerEvents {
             override fun log(level: LogLevel, text: String) { synchronized(log) { log += text } }
         }
@@ -55,6 +55,7 @@ class FakeTvInstallTest {
         ).apply {
             duidTimeoutMs = 500
             dropPauseMs = 100
+            this.dropWaitMs = dropWaitMs
         }.install("127.0.0.1", wgt, InstallTarget.Custom(TizenPackage.inspect(wgt)), allowSignIn)
     }
 
@@ -108,6 +109,18 @@ class FakeTvInstallTest {
         assertTrue("The TV closed the connection during the install. Connecting again to check the result..." in log)
         assertTrue(log.any { it.startsWith("Verified on the TV: AbCdEf1234.Demo 1.2.0") }, log.toString())
         assertNotNull(saved().single().lastSuccessfulInstallAt)
+    }
+
+    @Test
+    fun anInstallLostWithTheConnectionFailsOnce() {
+        val samsung = FakeSamsung().closed()
+        val tv = FakeTv(duid, "5.5", dropDuringInstall = true, installsAfterDrop = false).closed()
+        val error = assertFailsWith<InstallerException> { install(tv, samsung, dropWaitMs = 300) }
+        assertEquals("The TV closed the connection during the install, and Demo 1.2.0 is not on it. Try again.", error.message)
+        assertTrue(tv.apps.isEmpty())
+        // The other id was not tried on the lost connection.
+        assertEquals(1, log.count { it == "Installing on the TV (this can take a minute)..." })
+        assertNull(saved().single().lastSuccessfulInstallAt)
     }
 
     @Test
