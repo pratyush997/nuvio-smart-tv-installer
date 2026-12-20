@@ -44,7 +44,7 @@ class FakeTvInstallTest {
         }
     }
 
-    private fun install(tv: FakeTv, samsung: FakeSamsung, allowSignIn: Boolean = true) {
+    private fun install(tv: FakeTv, samsung: FakeSamsung, allowSignIn: Boolean = true, dropWaitMs: Long = 90_000) {
         val events = object : InstallerEvents {
             override fun log(level: LogLevel, text: String) { synchronized(log) { log += text } }
         }
@@ -52,7 +52,11 @@ class FakeTvInstallTest {
         TizenInstaller(
             File(directory, "work"), store, samsung.client(File(directory, "ca")), events,
             openLogin = { error("The browser should not open") }, session = session, sdbPort = tv.port,
-        ).install("127.0.0.1", wgt, InstallTarget.Custom(TizenPackage.inspect(wgt)), allowSignIn)
+        ).apply {
+            duidTimeoutMs = 500
+            dropPauseMs = 100
+            this.dropWaitMs = dropWaitMs
+        }.install("127.0.0.1", wgt, InstallTarget.Custom(TizenPackage.inspect(wgt)), allowSignIn)
     }
 
     private fun saved() = store.candidatesFor(duid)
@@ -84,6 +88,90 @@ class FakeTvInstallTest {
         assertEquals(listOf("package", "install"), tv.actions)
         assertEquals(listOf(duid), SharedProfile.duidsOf(saved().single()))
         assertTrue(log.contains("TV DUID: $duid"))
+    }
+
+    @Test
+    fun aTvThatDropsItsFirstDuidRequestIsAskedOnANewConnection() {
+        val samsung = FakeSamsung().closed()
+        val tv = FakeTv(duid, "5.0", droppedDuids = 1).closed()
+        install(tv, samsung)
+        assertEquals(listOf("package", "install"), tv.actions)
+        assertEquals(2, log.count { it.startsWith("Connecting to Samsung TV") })
+        assertTrue(log.any { it.startsWith("The TV did not give its ID the first time: The TV closed the connection.") }, log.toString())
+    }
+
+    @Test
+    fun aTvThatStallsItsFirstDuidRequestIsAskedOnANewConnection() {
+        val samsung = FakeSamsung().closed()
+        val tv = FakeTv(duid, "5.0", silentDuids = 1).closed()
+        install(tv, samsung)
+        assertEquals(listOf("package", "install"), tv.actions)
+        assertTrue("The TV did not give its ID the first time: Timed out waiting for TV command: 0 getduid" in log, log.toString())
+    }
+
+    @Test
+    fun aTvThatAnswersItsFirstDuidRequestWithNothingIsAskedOnANewConnection() {
+        val samsung = FakeSamsung().closed()
+        val tv = FakeTv(duid, "5.0", blankDuids = 1).closed()
+        install(tv, samsung)
+        assertEquals(listOf("package", "install"), tv.actions)
+        assertEquals(2, log.count { it.startsWith("Connecting to Samsung TV") })
+    }
+
+    @Test
+    fun aTvThatDropsBothDuidRequestsFails() {
+        val samsung = FakeSamsung().closed()
+        val tv = FakeTv(duid, "5.0", droppedDuids = 2).closed()
+        assertTrue(assertFailsWith<InstallerException> { install(tv, samsung) }.message!!.startsWith("The TV closed the connection."))
+        assertEquals(2, log.count { it.startsWith("Connecting to Samsung TV") })
+        assertTrue(samsung.requests.isEmpty() && tv.actions.isEmpty())
+    }
+
+    @Test
+    fun aTvThatClosesTheConnectionDuringTheInstall() {
+        val samsung = FakeSamsung().closed()
+        val tv = FakeTv(duid, "5.5", dropDuringInstall = true).closed()
+        install(tv, samsung)
+        // Installed once, not retried with the other id on the lost connection.
+        assertEquals(listOf("package", "install"), tv.actions)
+        assertTrue("The TV closed the connection during the install. Connecting again to check the result..." in log)
+        assertTrue(log.any { it.startsWith("Verified on the TV: AbCdEf1234.Demo 1.2.0") }, log.toString())
+        assertNotNull(saved().single().lastSuccessfulInstallAt)
+    }
+
+    @Test
+    fun aTvThatClosesTheConnectionBeforePrintingAnything() {
+        val samsung = FakeSamsung().closed()
+        val tv = FakeTv(duid, "5.5", dropDuringInstall = true, dropsSilently = true).closed()
+        install(tv, samsung)
+        assertEquals("1.2.0", tv.apps["AbCdEf1234.Demo"])
+        assertTrue("The TV closed the connection during the install. Connecting again to check the result..." in log)
+        assertNotNull(saved().single().lastSuccessfulInstallAt)
+    }
+
+    @Test
+    fun aReinstallLostWithTheConnectionIsNotCalledASuccess() {
+        val samsung = FakeSamsung().closed()
+        val tv = FakeTv(duid, "5.5").closed()
+        install(tv, samsung)
+        val firstSuccess = saved().single().lastSuccessfulInstallAt
+        // Same file again: the app list looks the same whether or not this install finished.
+        tv.dropDuringInstall = true
+        val error = assertFailsWith<InstallerException> { install(tv, samsung) }
+        assertTrue(error.message!!.contains("can't tell whether this install finished"), error.message)
+        assertEquals(firstSuccess, saved().single().lastSuccessfulInstallAt)
+    }
+
+    @Test
+    fun anInstallLostWithTheConnectionFailsOnce() {
+        val samsung = FakeSamsung().closed()
+        val tv = FakeTv(duid, "5.5", dropDuringInstall = true, installsAfterDrop = false).closed()
+        val error = assertFailsWith<InstallerException> { install(tv, samsung, dropWaitMs = 300) }
+        assertEquals("The TV closed the connection during the install, and Demo 1.2.0 is not on it. Try again.", error.message)
+        assertTrue(tv.apps.isEmpty())
+        // The other id was not tried on the lost connection.
+        assertEquals(1, log.count { it == "Installing on the TV (this can take a minute)..." })
+        assertNull(saved().single().lastSuccessfulInstallAt)
     }
 
     @Test

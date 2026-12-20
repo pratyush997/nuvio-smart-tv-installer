@@ -140,6 +140,12 @@ class TizenInstaller(
         private val SAFE_ID = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
     }
 
+    /** How long the TV gets to answer `getduid`, each of the two times it is asked. */
+    internal var duidTimeoutMs = 10_000L
+    /** After the TV drops the connection mid-install: how long to keep checking, and the pause between checks. */
+    internal var dropWaitMs = 90_000L
+    internal var dropPauseMs = 3_000L
+
     // ------------------------------------------------------------------ TV helpers
 
     private fun connect(ip: String): SdbClient {
@@ -156,9 +162,31 @@ class TizenInstaller(
         return output
     }
 
+    /**
+     * Connects and reads the TV's DUID, the first command of every session. A TV that has just
+     * woken up can drop or stall that first command while a new connection works a moment later,
+     * so one new connection is tried before giving up. The caller closes the returned client.
+     */
+    private fun connectWithDuid(ip: String): Pair<SdbClient, String> {
+        val first = connect(ip)
+        val error = try {
+            return first to readDuid(first)
+        } catch (e: Exception) {
+            first.close()
+            e
+        }
+        events.info("The TV did not give its ID the first time: ${error.message ?: error.javaClass.simpleName}")
+        val second = connect(ip)
+        try {
+            return second to readDuid(second)
+        } catch (e: Exception) {
+            second.close()
+            throw e
+        }
+    }
+
     private fun readDuid(client: SdbClient): String {
-        val duid = shell(client, "0 getduid", SdbClient.ShellOptions(timeoutMs = 10_000))
-            .let(::parseDuid)
+        val duid = parseDuid(shell(client, "0 getduid", SdbClient.ShellOptions(timeoutMs = duidTimeoutMs)))
             ?: throw InstallerException("The TV did not give its ID. Try again. If it keeps happening, ${TvNetwork.POWER_CYCLE}.")
         events.info("TV DUID: $duid")
         return duid
@@ -216,8 +244,12 @@ class TizenInstaller(
     // ------------------------------------------------------------------ public actions
 
     /** Connects and reports the TV's DUID, Tizen version and which Nuvio apps are installed. */
-    fun probe(ip: String): TvInfo = connect(ip).use { client ->
-        val duid = readDuid(client)
+    fun probe(ip: String): TvInfo {
+        val (connection, duid) = connectWithDuid(ip)
+        return connection.use { client -> probeWith(client, duid) }
+    }
+
+    private fun probeWith(client: SdbClient, duid: String): TvInfo {
         val version = readPlatformVersion(client)
         if (version.isNotEmpty()) events.info("TV reports Tizen $version.")
         val list = runCatching { listApps(client) }.getOrNull().orEmpty()
@@ -227,7 +259,7 @@ class TizenInstaller(
         if (apps.containsKey(NuvioApp.LEGACY)) events.info("Nuvio Legacy is installed.")
         val known = identities.candidatesFor(duid).isNotEmpty()
         events.info(if (known) "A certificate for this TV is saved on this phone." else "No certificate for this TV is saved on this phone yet.")
-        TvInfo(duid, version, apps, list)
+        return TvInfo(duid, version, apps, list)
     }
 
     /**
@@ -250,8 +282,8 @@ class TizenInstaller(
         events.info("Package ${metadata.packageId} (${metadata.appId}) version ${metadata.version}, .${kind.extension}.")
 
         events.stage(InstallStage.CONNECT)
-        connect(ip).use { client ->
-            val duid = readDuid(client)
+        val (connection, duid) = connectWithDuid(ip)
+        connection.use { client ->
             val platform = readPlatformVersion(client)
             if (platform.isNotEmpty() && metadata.requiredVersion.isNotEmpty()) {
                 if ((compareVersions(platform, metadata.requiredVersion) ?: 0) < 0) {
@@ -277,7 +309,7 @@ class TizenInstaller(
             for ((index, identity) in candidates.withIndex()) {
                 try {
                     events.info("Signing the package${if (candidates.size > 1) " (certificate ${index + 1}/${candidates.size})" else ""}...")
-                    installSigned(client, file, kind, metadata, target, identity, duid, platform)
+                    installSigned(client, file, kind, metadata, target, identity, duid, platform, installed)
                     return
                 } catch (e: Exception) {
                     lastError = e
@@ -294,7 +326,7 @@ class TizenInstaller(
                 val renewed = requestIdentity(SharedProfile.planFor(preferred, identities.all().map { it.second }, duid), duid)
                 try {
                     if (DeviceProfile.of(renewed) == null) throw lastError ?: InstallerException("Installation failed.")
-                    installSigned(client, file, kind, metadata, target, renewed, duid, platform)
+                    installSigned(client, file, kind, metadata, target, renewed, duid, platform, installed)
                     return
                 } catch (e: Exception) {
                     if (!isRejected(e)) throw e
@@ -312,6 +344,8 @@ class TizenInstaller(
     private fun installSigned(
         client: SdbClient, file: File, kind: PackageKind, metadata: PackageMetadata, target: InstallTarget,
         identity: SigningIdentity, duid: String, platform: String,
+        /** What the TV listed for this app before the install, if anything. */
+        before: Map<String, String>?,
     ) {
         // Nothing from the package in the name: it could point outside the work folder.
         val signed = File(workDirectory, "signed/package-signed.${kind.extension}")
@@ -322,7 +356,7 @@ class TizenInstaller(
             events.stage(InstallStage.UPLOAD)
             val remote = upload(client, signed, kind, DeviceProfile.of(identity)?.takeIf { DeviceProfile.shouldUpload(platform) })
             events.stage(InstallStage.INSTALL)
-            installUploaded(client, metadata, remote, target)
+            installUploaded(client, metadata, remote, target, before)
             identities.save(
                 identity.copy(
                     duid = duid,
@@ -361,9 +395,8 @@ class TizenInstaller(
      * could never update that install.
      */
     fun ensureCertificate(ip: String, app: NuvioApp = NuvioApp.TV): Boolean {
-        val (duid, installed) = connect(ip).use { client ->
-            readDuid(client) to runCatching { findApp(client, InstallTarget.Known(app)) }.getOrNull()
-        }
+        val (connection, duid) = connectWithDuid(ip)
+        val installed = connection.use { client -> runCatching { findApp(client, InstallTarget.Known(app)) }.getOrNull() }
         val preflight = CertificatePreflight.check(validCandidates(duid), installed, app = app)
         preflight.notes.forEach(events::info)
         preflight.blocked?.let { throw it }
@@ -464,11 +497,13 @@ class TizenInstaller(
         return remote
     }
 
-    private fun installUploaded(client: SdbClient, metadata: PackageMetadata, remote: String, target: InstallTarget) {
+    private fun installUploaded(client: SdbClient, metadata: PackageMetadata, remote: String, target: InstallTarget, before: Map<String, String>?) {
         val ids = listOf(metadata.packageId, metadata.appId).filter { it.isNotBlank() }.distinct()
         var certificateError: Exception? = null
         var lastError: Exception? = null
         for (id in ids) {
+            // The other id can't be sent on a lost connection; the answer to the first one stands.
+            if (client.connectionLost) break
             try {
                 events.info("Installing on the TV (this can take a minute)...")
                 val output = shell(client, "0 vd_appinstall $id $remote", SdbClient.ShellOptions(timeoutMs = 180_000, completeWhen = COMMAND_COMPLETE))
@@ -483,12 +518,18 @@ class TizenInstaller(
                     certificateError = certificateError ?: e
                     continue
                 }
+                // The connection went while this install ran, and the TV may still be finishing it.
+                // A clear answer from the app list stands, even if the connection closed after it.
+                if (client.connectionLost && e !is InstallVerdict) return confirmAfterDrop(client, metadata, target, before)
                 lastError = e
                 events.error(e.message.orEmpty())
             }
         }
         throw certificateError ?: lastError ?: InstallerException("vd_appinstall failed.")
     }
+
+    /** What the app list said after an install: not a connection problem, so it is not retried. */
+    private class InstallVerdict(message: String) : InstallerException(message)
 
     private fun verifyInstalled(client: SdbClient, metadata: PackageMetadata, nuvio: InstallTarget) {
         var app: Map<String, String>? = null
@@ -505,15 +546,70 @@ class TizenInstaller(
             events.info("The TV lists ${list.size} apps; ${nuvio.label} is not one of them yet.")
         }
         if (app == null) {
-            throw InstallerException("The TV says the install finished, but ${nuvio.label} is not in its app list. Look for it in the TV's Apps screen. If it is not there, try again.")
+            throw InstallVerdict("The TV says the install finished, but ${nuvio.label} is not in its app list. Look for it in the TV's Apps screen. If it is not there, try again.")
         }
         val installed = app["app_version"].orEmpty()
         // Legacy updates itself on the TV, so its reported version need not match the file: being listed is enough.
         val cmp = if (nuvio.tracksVersions) compareVersions(installed, metadata.version) else null
         if (cmp != null && cmp != 0) {
-            throw InstallerException("The TV still reports ${nuvio.label} $installed, expected ${metadata.version}. The update was not applied.")
+            throw InstallVerdict("The TV still reports ${nuvio.label} $installed, expected ${metadata.version}. The update was not applied.")
         }
         events.success("Verified on the TV: ${app["app_id"] ?: metadata.appId} ${installed}".trim())
+    }
+
+    /**
+     * Some TVs close the installer connection while an install runs. The TV carries on with the
+     * install, so this connects again and reads the app list until it shows the install's result.
+     * The list only proves the install when it changed: the app appeared, or a version-tracked app
+     * now has the package's new version. A reinstall of the same version, or an app whose version
+     * isn't tracked, looks the same before and after, so that case is reported as unconfirmed.
+     */
+    private fun confirmAfterDrop(lost: SdbClient, metadata: PackageMetadata, target: InstallTarget, before: Map<String, String>?) {
+        events.info("The TV closed the connection during the install. Connecting again to check the result...")
+        val ids = listOf(metadata.packageId, metadata.appId)
+        val wasThere = before?.let { withIds(listOf(it), ids) }
+        val label = "${target.label} ${metadata.version}".trim()
+        val provable = wasThere == null ||
+            target.tracksVersions && compareVersions(wasThere["app_version"].orEmpty(), metadata.version) != 0
+        val deadline = System.nanoTime() + dropWaitMs * 1_000_000
+        var listed = false
+        var seen: String? = null
+        var lastError: Exception? = null
+        while (true) {
+            val app = try {
+                // Read quietly: this runs every few seconds and would fill the activity log.
+                SdbClient.connect(lost.host, lost.port).use { withIds(parseAppList(it.shell("0 vd_applist", APP_LIST_OPTIONS)), ids) }
+                    .also { listed = true }
+            } catch (e: Exception) {
+                lastError = e
+                null
+            }
+            if (app != null) {
+                if (!provable) {
+                    throw InstallerException(
+                        "The TV closed the connection during the install. ${target.label} is on the TV, but the app can't tell whether " +
+                            "this install finished. Open it on the TV to check. If something is wrong, install again."
+                    )
+                }
+                val installed = app["app_version"].orEmpty()
+                val cmp = if (target.tracksVersions) compareVersions(installed, metadata.version) else null
+                if (cmp == null || cmp == 0) {
+                    events.success("Verified on the TV: ${app["app_id"] ?: metadata.appId} $installed".trim())
+                    return
+                }
+                seen = installed
+            }
+            if (System.nanoTime() >= deadline) break
+            Thread.sleep(dropPauseMs)
+        }
+        throw InstallerException(
+            when {
+                seen != null -> "The TV closed the connection during the install and still reports ${target.label} $seen, not ${metadata.version}. Try again."
+                listed -> "The TV closed the connection during the install, and $label is not on it. Try again."
+                else -> "The TV closed the connection during the install and could not be reached again (${lastError?.message}). " +
+                    "Look for $label on the TV's Apps screen. If it is not there, try again."
+            }
+        )
     }
 
     fun launch(ip: String, nuvio: NuvioApp = NuvioApp.TV) = launch(ip, InstallTarget.Known(nuvio))
