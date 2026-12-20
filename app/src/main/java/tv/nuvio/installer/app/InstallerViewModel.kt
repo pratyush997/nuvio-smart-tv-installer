@@ -1063,6 +1063,9 @@ class InstallerViewModel(application: Application) : AndroidViewModel(applicatio
             tvState = TvState.OFFLINE
             tvError = report.fix?.text ?: check.error
             log.add(LogLine(LogLevel.ERROR, report.rows.lastOrNull()?.text.orEmpty()))
+            // The advice can leave out what actually went wrong; bug reports need it.
+            check.error?.takeIf { it.isNotBlank() && report.fix?.text?.contains(it) != true }
+                ?.let { log.add(LogLine(LogLevel.INFO, "Error: $it")) }
             report.fix?.let { log.add(LogLine(LogLevel.INFO, it.text)) }
         }
         refreshIdentities()

@@ -162,22 +162,33 @@ class TizenInstaller(
         return output
     }
 
-    private fun readDuid(client: SdbClient): String {
-        val options = SdbClient.ShellOptions(timeoutMs = duidTimeoutMs)
-        val output = try {
-            shell(client, "0 getduid", options)
-        } catch (e: InstallerException) {
-            if (client.connectionLost) throw e
-            // A TV that has just woken up can be slow to answer its first command.
-            events.info("The TV was slow to answer. Asking again...")
-            shell(client, "0 getduid", options)
+    /**
+     * Connects and reads the TV's DUID, the first command of every session. A TV that has just
+     * woken up can drop or stall that first command while a new connection works a moment later,
+     * so one new connection is tried before giving up. The caller closes the returned client.
+     */
+    private fun connectWithDuid(ip: String): Pair<SdbClient, String> {
+        var client = connect(ip)
+        try {
+            val output = try {
+                askDuid(client)
+            } catch (e: InstallerException) {
+                client.close()
+                events.info("The TV did not answer: ${e.message}")
+                client = connect(ip)
+                askDuid(client)
+            }
+            val duid = parseDuid(output)
+                ?: throw InstallerException("The TV did not give its ID. Try again. If it keeps happening, ${TvNetwork.POWER_CYCLE}.")
+            events.info("TV DUID: $duid")
+            return client to duid
+        } catch (e: Exception) {
+            client.close()
+            throw e
         }
-        val duid = output
-            .let(::parseDuid)
-            ?: throw InstallerException("The TV did not give its ID. Try again. If it keeps happening, ${TvNetwork.POWER_CYCLE}.")
-        events.info("TV DUID: $duid")
-        return duid
     }
+
+    private fun askDuid(client: SdbClient) = shell(client, "0 getduid", SdbClient.ShellOptions(timeoutMs = duidTimeoutMs))
 
     /**
      * The TV's Tizen version. sdbd answers its own `capability:` service (what `sdb capability`
@@ -231,8 +242,12 @@ class TizenInstaller(
     // ------------------------------------------------------------------ public actions
 
     /** Connects and reports the TV's DUID, Tizen version and which Nuvio apps are installed. */
-    fun probe(ip: String): TvInfo = connect(ip).use { client ->
-        val duid = readDuid(client)
+    fun probe(ip: String): TvInfo {
+        val (connection, duid) = connectWithDuid(ip)
+        return connection.use { client -> probeWith(client, duid) }
+    }
+
+    private fun probeWith(client: SdbClient, duid: String): TvInfo {
         val version = readPlatformVersion(client)
         if (version.isNotEmpty()) events.info("TV reports Tizen $version.")
         val list = runCatching { listApps(client) }.getOrNull().orEmpty()
@@ -242,7 +257,7 @@ class TizenInstaller(
         if (apps.containsKey(NuvioApp.LEGACY)) events.info("Nuvio Legacy is installed.")
         val known = identities.candidatesFor(duid).isNotEmpty()
         events.info(if (known) "A certificate for this TV is saved on this phone." else "No certificate for this TV is saved on this phone yet.")
-        TvInfo(duid, version, apps, list)
+        return TvInfo(duid, version, apps, list)
     }
 
     /**
@@ -265,8 +280,8 @@ class TizenInstaller(
         events.info("Package ${metadata.packageId} (${metadata.appId}) version ${metadata.version}, .${kind.extension}.")
 
         events.stage(InstallStage.CONNECT)
-        connect(ip).use { client ->
-            val duid = readDuid(client)
+        val (connection, duid) = connectWithDuid(ip)
+        connection.use { client ->
             val platform = readPlatformVersion(client)
             if (platform.isNotEmpty() && metadata.requiredVersion.isNotEmpty()) {
                 if ((compareVersions(platform, metadata.requiredVersion) ?: 0) < 0) {
@@ -376,9 +391,8 @@ class TizenInstaller(
      * could never update that install.
      */
     fun ensureCertificate(ip: String, app: NuvioApp = NuvioApp.TV): Boolean {
-        val (duid, installed) = connect(ip).use { client ->
-            readDuid(client) to runCatching { findApp(client, InstallTarget.Known(app)) }.getOrNull()
-        }
+        val (connection, duid) = connectWithDuid(ip)
+        val installed = connection.use { client -> runCatching { findApp(client, InstallTarget.Known(app)) }.getOrNull() }
         val preflight = CertificatePreflight.check(validCandidates(duid), installed, app = app)
         preflight.notes.forEach(events::info)
         preflight.blocked?.let { throw it }

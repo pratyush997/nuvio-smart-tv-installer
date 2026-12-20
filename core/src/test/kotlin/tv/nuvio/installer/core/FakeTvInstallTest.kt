@@ -91,12 +91,31 @@ class FakeTvInstallTest {
     }
 
     @Test
-    fun aTvThatIsSlowToGiveItsDuidIsAskedAgain() {
+    fun aTvThatDropsItsFirstDuidRequestIsAskedOnANewConnection() {
+        val samsung = FakeSamsung().closed()
+        val tv = FakeTv(duid, "5.0", droppedDuids = 1).closed()
+        install(tv, samsung)
+        assertEquals(listOf("package", "install"), tv.actions)
+        assertEquals(2, log.count { it.startsWith("Connecting to Samsung TV") })
+        assertTrue(log.any { it.startsWith("The TV did not answer: The TV closed the connection.") }, log.toString())
+    }
+
+    @Test
+    fun aTvThatStallsItsFirstDuidRequestIsAskedOnANewConnection() {
         val samsung = FakeSamsung().closed()
         val tv = FakeTv(duid, "5.0", silentDuids = 1).closed()
         install(tv, samsung)
         assertEquals(listOf("package", "install"), tv.actions)
-        assertTrue("The TV was slow to answer. Asking again..." in log)
+        assertTrue("The TV did not answer: Timed out waiting for TV command: 0 getduid" in log, log.toString())
+    }
+
+    @Test
+    fun aTvThatDropsBothDuidRequestsFails() {
+        val samsung = FakeSamsung().closed()
+        val tv = FakeTv(duid, "5.0", droppedDuids = 2).closed()
+        assertTrue(assertFailsWith<InstallerException> { install(tv, samsung) }.message!!.startsWith("The TV closed the connection."))
+        assertEquals(2, log.count { it.startsWith("Connecting to Samsung TV") })
+        assertTrue(samsung.requests.isEmpty() && tv.actions.isEmpty())
     }
 
     @Test

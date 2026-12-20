@@ -52,6 +52,8 @@ class FakeTv(
     private var hiddenReads: Int = 0,
     /** How many `getduid` commands get no answer at all, like a TV that has just woken up. */
     private var silentDuids: Int = 0,
+    /** How many `getduid` commands make it close the connection, like #44's TV. */
+    private var droppedDuids: Int = 0,
     /** Closes the connection right after "install start", once. */
     private var dropDuringInstall: Boolean = false,
     /** Whether the install that [dropDuringInstall] cut off still finishes on the TV. */
@@ -102,6 +104,9 @@ class FakeTv(
                         syncs[client] = ByteArrayOutputStream()
                     } else if (service == "shell:0 getduid" && silentDuids > 0) {
                         silentDuids--
+                    } else if (service == "shell:0 getduid" && droppedDuids > 0) {
+                        droppedDuids--
+                        return
                     } else if (service.startsWith("shell:0 vd_appinstall ") && dropDuringInstall) {
                         dropDuringInstall = false
                         val id = service.split(' ')[2]
