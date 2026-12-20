@@ -13,3 +13,6 @@
 -dontwarn javax.naming.**
 -dontwarn org.bouncycastle.jsse.**
 -dontwarn org.bouncycastle.mail.**
+
+# The app shows an exception's class name when it has no message; keep those names readable.
+-keepnames class * extends java.lang.Throwable

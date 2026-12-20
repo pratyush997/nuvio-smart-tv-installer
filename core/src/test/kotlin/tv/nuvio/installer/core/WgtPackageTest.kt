@@ -99,6 +99,8 @@ class WgtPackageTest {
     fun namesAMissingBundleOrLoader() {
         val noBundle = refusal(loaderLayout() - "services/tizen/plugin-service.cjs")
         assertTrue("services/tizen/plugin-service.cjs" in noBundle, noBundle)
+        // Only the missing file: the stub is not the code that runs, so it is not checked.
+        assertTrue("fixed port" !in noBundle && "plugin-http loader" !in noBundle, noBundle)
 
         val noLoader = refusal(loaderLayout() - "services/tizen/loader.cjs")
         assertTrue("Tizen P2P Web Service: services/tizen/loader.cjs" in noLoader, noLoader)
@@ -106,7 +108,9 @@ class WgtPackageTest {
 
     @Test
     fun stillRefusesEngineFsLoadingThePluginService() {
-        val coupled = loaderLayout() + ("services/tizen/enginefs-service.cjs" to "$engineCode\nrequire(\"./plugin-service.js\");")
-        assertTrue("independent EngineFS and PluginService lifecycles" in refusal(coupled))
+        for (target in listOf("./plugin-service.js", "./plugin-service.cjs")) {
+            val coupled = loaderLayout() + ("services/tizen/enginefs-service.cjs" to "$engineCode\nrequire(\"$target\");")
+            assertTrue("independent EngineFS and PluginService lifecycles" in refusal(coupled), target)
+        }
     }
 }

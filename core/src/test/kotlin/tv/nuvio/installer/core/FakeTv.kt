@@ -54,8 +54,11 @@ class FakeTv(
     private var silentDuids: Int = 0,
     /** How many `getduid` commands make it close the connection, like #44's TV. */
     private var droppedDuids: Int = 0,
-    /** Closes the connection right after "install start", once. */
-    private var dropDuringInstall: Boolean = false,
+    /** How many `getduid` commands it ends without printing anything. */
+    private var blankDuids: Int = 0,
+    /** Closes the connection during the next install, after "install start" unless [dropsSilently]. */
+    var dropDuringInstall: Boolean = false,
+    private val dropsSilently: Boolean = false,
     /** Whether the install that [dropDuringInstall] cut off still finishes on the TV. */
     private val installsAfterDrop: Boolean = true,
 ) : AutoCloseable {
@@ -107,12 +110,15 @@ class FakeTv(
                     } else if (service == "shell:0 getduid" && droppedDuids > 0) {
                         droppedDuids--
                         return
+                    } else if (service == "shell:0 getduid" && blankDuids > 0) {
+                        blankDuids--
+                        out.write(packet("CLSE", remote, client))
                     } else if (service.startsWith("shell:0 vd_appinstall ") && dropDuringInstall) {
                         dropDuringInstall = false
                         val id = service.split(' ')[2]
                         if (installsAfterDrop) reply(service)
                         val started = "app_id[$id] install start\n"
-                        out.write(packet("WRTE", remote, client, started.toByteArray()))
+                        if (!dropsSilently) out.write(packet("WRTE", remote, client, started.toByteArray()))
                         out.flush()
                         return
                     } else {
