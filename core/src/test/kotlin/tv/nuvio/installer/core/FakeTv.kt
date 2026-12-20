@@ -50,6 +50,10 @@ class FakeTv(
     var onlyAuthor: X509Certificate? = null,
     /** How many times the app list leaves out an app that was just installed. */
     private var hiddenReads: Int = 0,
+    /** How many `getduid` commands get no answer at all, like a TV that has just woken up. */
+    private var silentDuids: Int = 0,
+    /** Closes the connection right after "install start", once, and installs anyway. */
+    private var dropDuringInstall: Boolean = false,
 ) : AutoCloseable {
     private val server = ServerSocket(0, 5, InetAddress.getLoopbackAddress())
     val port: Int = server.localPort
@@ -94,6 +98,14 @@ class FakeTv(
                     out.write(packet("OKAY", remote, client))
                     if (service == "sync:") {
                         syncs[client] = ByteArrayOutputStream()
+                    } else if (service == "shell:0 getduid" && silentDuids > 0) {
+                        silentDuids--
+                    } else if (service.startsWith("shell:0 vd_appinstall ") && dropDuringInstall) {
+                        dropDuringInstall = false
+                        val started = reply(service).lineSequence().first() + "\n"
+                        out.write(packet("WRTE", remote, client, started.toByteArray()))
+                        out.flush()
+                        return
                     } else {
                         val reply = reply(service).toByteArray()
                         if (reply.isNotEmpty()) reply.toList().chunked(4000).forEach { out.write(packet("WRTE", remote, client, it.toByteArray())) }

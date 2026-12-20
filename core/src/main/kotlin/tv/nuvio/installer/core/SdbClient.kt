@@ -65,6 +65,11 @@ class SdbClient private constructor(private val socket: Socket) : Closeable {
     @Volatile var banner: String = ""
         private set
 
+    /** True once the connection to the TV is gone: every later command on this client fails. */
+    val connectionLost: Boolean get() = failure != null
+    val host: String get() = socket.inetAddress.hostAddress
+    val port: Int get() = socket.port
+
     private val reader = Thread({ readLoop() }, "sdb-reader").apply { isDaemon = true }
 
     companion object {

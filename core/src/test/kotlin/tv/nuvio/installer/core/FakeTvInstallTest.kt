@@ -52,7 +52,10 @@ class FakeTvInstallTest {
         TizenInstaller(
             File(directory, "work"), store, samsung.client(File(directory, "ca")), events,
             openLogin = { error("The browser should not open") }, session = session, sdbPort = tv.port,
-        ).install("127.0.0.1", wgt, InstallTarget.Custom(TizenPackage.inspect(wgt)), allowSignIn)
+        ).apply {
+            duidTimeoutMs = 500
+            dropPauseMs = 100
+        }.install("127.0.0.1", wgt, InstallTarget.Custom(TizenPackage.inspect(wgt)), allowSignIn)
     }
 
     private fun saved() = store.candidatesFor(duid)
@@ -84,6 +87,27 @@ class FakeTvInstallTest {
         assertEquals(listOf("package", "install"), tv.actions)
         assertEquals(listOf(duid), SharedProfile.duidsOf(saved().single()))
         assertTrue(log.contains("TV DUID: $duid"))
+    }
+
+    @Test
+    fun aTvThatIsSlowToGiveItsDuidIsAskedAgain() {
+        val samsung = FakeSamsung().closed()
+        val tv = FakeTv(duid, "5.0", silentDuids = 1).closed()
+        install(tv, samsung)
+        assertEquals(listOf("package", "install"), tv.actions)
+        assertTrue("The TV was slow to answer. Asking again..." in log)
+    }
+
+    @Test
+    fun aTvThatClosesTheConnectionDuringTheInstall() {
+        val samsung = FakeSamsung().closed()
+        val tv = FakeTv(duid, "5.5", dropDuringInstall = true).closed()
+        install(tv, samsung)
+        // Installed once, not retried with the other id on the lost connection.
+        assertEquals(listOf("package", "install"), tv.actions)
+        assertTrue("The TV closed the connection during the install. Connecting again to check the result..." in log)
+        assertTrue(log.any { it.startsWith("Verified on the TV: AbCdEf1234.Demo 1.2.0") }, log.toString())
+        assertNotNull(saved().single().lastSuccessfulInstallAt)
     }
 
     @Test
