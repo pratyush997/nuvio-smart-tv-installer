@@ -18,16 +18,16 @@ It does the same job as the Samsung part of the desktop [Nuvio TV Installer](htt
 
 ## About
 
-TV Installer for Nuvio is made by **Pratyush** ([@pratyush997](https://github.com/pratyush997)). It is free and open source under the GPL-3.0.
+TV Installer for Nuvio is made by **Pratyush** ([@pratyush997](https://github.com/zprat)). It is free and open source under the GPL-3.0.
 
-- Website: https://pratyush997.github.io/nuvio-smart-tv-installer/
-- Source code: https://github.com/pratyush997/nuvio-smart-tv-installer
-- Download: [TVInstallerForNuvio-1.6.3.apk](https://github.com/pratyush997/nuvio-smart-tv-installer/releases/download/v1.6.3/TVInstallerForNuvio-1.6.3.apk) (all versions: [releases](https://github.com/pratyush997/nuvio-smart-tv-installer/releases))
-- Report a problem: [issues](https://github.com/pratyush997/nuvio-smart-tv-installer/issues/new/choose)
+- Website: https://zprat.github.io/nuvio-smart-tv-installer/
+- Source code: https://github.com/zprat/nuvio-smart-tv-installer
+- Download: [TVInstallerForNuvio-1.6.3.apk](https://github.com/zprat/nuvio-smart-tv-installer/releases/download/v1.6.3/TVInstallerForNuvio-1.6.3.apk) (all versions: [releases](https://github.com/zprat/nuvio-smart-tv-installer/releases))
+- Report a problem: [issues](https://github.com/zprat/nuvio-smart-tv-installer/issues/new/choose)
 
 ## Download
 
-Download [TVInstallerForNuvio-1.6.3.apk](https://github.com/pratyush997/nuvio-smart-tv-installer/releases/download/v1.6.3/TVInstallerForNuvio-1.6.3.apk) and open it on your phone. Android asks you to allow installing apps from your browser or file manager the first time.
+Download [TVInstallerForNuvio-1.6.3.apk](https://github.com/zprat/nuvio-smart-tv-installer/releases/download/v1.6.3/TVInstallerForNuvio-1.6.3.apk) and open it on your phone. Android asks you to allow installing apps from your browser or file manager the first time.
 
 Requires Android 8.0 or newer.
 
