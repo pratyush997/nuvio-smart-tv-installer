@@ -32,12 +32,27 @@ object WgtPackage {
     private const val PLUGIN_PORT = 2711
     private const val PLUGIN_BRIDGE = "services/tizen/wrt-service-bridge.js"
     private val FALLBACK_PORT_LOGIC = Regex("11470|11471|FALLBACK_PORT|candidateIndex")
+    private val SERVICE_LOADER = Regex("require\\([\"']\\./loader\\.cjs[\"']\\)")
+    private const val LOADER = "services/tizen/loader.cjs"
 
     /** Reads only the entries asked for, so a large package is never held in memory whole. */
     private class Contents(private val zip: ZipFile) {
         private fun entry(name: String) = zip.getEntry(name)?.takeIf { !it.isDirectory }
         fun has(name: String) = entry(name) != null
         fun text(name: String) = entry(name)?.let { e -> zip.getInputStream(e).use { String(it.readBytes(), Charsets.UTF_8) } }
+    }
+
+    /**
+     * The code a service actually runs. Since Nuvio TV 1.6.2 a service's .js entry point is a one-line
+     * stub that hands off to services/tizen/loader.cjs, which runs the sibling .cjs bundle. The checks then
+     * read the bundle, as the desktop installer does. Missing loader or bundle files are added to [missing].
+     */
+    private fun serviceSource(zip: Contents, path: String, missing: MutableList<String>): String {
+        val source = zip.text(path).orEmpty()
+        if (!SERVICE_LOADER.containsMatchIn(source)) return source
+        if (!zip.has(LOADER)) missing += LOADER
+        val bundlePath = path.removeSuffix(".js") + ".cjs"
+        return zip.text(bundlePath) ?: source.also { missing += bundlePath }
     }
 
     private fun configText(file: File): String = ZipFile(file).use { zip ->
@@ -91,7 +106,7 @@ object WgtPackage {
         val missing = ArrayList<String>()
         if (!zip.has("main.js")) missing += "main.js"
         (listOf(ENGINEFS_SERVICE) + ENGINEFS_RUNTIME).filterNot { zip.has(it) }.forEach { missing += it }
-        val engineFs = zip.text(ENGINEFS_SERVICE).orEmpty()
+        val engineFs = serviceSource(zip, ENGINEFS_SERVICE, missing)
         if (!Regex("process\\.env\\.PORT\\s*=\\s*process\\.env\\.PORT\\s*\\|\\|\\s*[\"']$ENGINEFS_PORT[\"']").containsMatchIn(engineFs)) {
             missing += "EngineFS fixed port $ENGINEFS_PORT"
         }
@@ -109,7 +124,7 @@ object WgtPackage {
             val pm = ArrayList<String>()
             if (!zip.has(PLUGIN_SERVICE)) pm += PLUGIN_SERVICE
             if (!zip.has(PLUGIN_HTTP)) pm += PLUGIN_HTTP
-            val pluginSource = zip.text(PLUGIN_SERVICE).orEmpty()
+            val pluginSource = serviceSource(zip, PLUGIN_SERVICE, pm)
             if (!pluginSource.contains("require(\"../plugin-http.cjs\")")) pm += "PluginService canonical relative plugin-http loader"
             if (!pluginSource.contains("var DEFAULT_PORT = $PLUGIN_PORT;")) pm += "PluginService fixed port $PLUGIN_PORT"
             if (FALLBACK_PORT_LOGIC.containsMatchIn(pluginSource)) pm += "PluginService fallback port logic"
@@ -134,7 +149,8 @@ object WgtPackage {
                 "assets/libs/quickjs-emscripten-legacy.global.js",
                 "assets/libs/quickjs-emscripten-legacy.LICENSE",
             ).filter { zip.has(it) }.forEach { pm += "$it must not be packaged" }
-            if (Regex("require\\([\"']\\./plugin-service\\.js[\"']\\)").containsMatchIn(engineFs)) {
+            val loadsPluginService = Regex("require\\([\"']\\./plugin-service\\.js[\"']\\)")
+            if (listOf(zip.text(ENGINEFS_SERVICE).orEmpty(), engineFs).any { loadsPluginService.containsMatchIn(it) }) {
                 pm += "independent EngineFS and PluginService lifecycles"
             }
             if (pm.isNotEmpty()) throw InstallerException("Samsung WGT is missing the local Tizen Plugin Web Service contract: ${pm.joinToString(", ")}.")
