@@ -4,8 +4,8 @@
 
 **Samsung TVs · Android**
 
-[![Latest release](https://img.shields.io/github/v/release/pratyush997/nuvio-smart-tv-installer)](https://github.com/pratyush997/nuvio-smart-tv-installer/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/pratyush997/nuvio-smart-tv-installer/total)](https://github.com/pratyush997/nuvio-smart-tv-installer/releases)
+[![Latest release](https://img.shields.io/github/v/release/zprat/nuvio-smart-tv-installer)](https://github.com/zprat/nuvio-smart-tv-installer/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/zprat/nuvio-smart-tv-installer/total)](https://github.com/zprat/nuvio-smart-tv-installer/releases)
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue)](LICENSE)
 
 An Android app that installs and updates [Nuvio TV](https://github.com/NuvioMedia/NuvioTVSmart) on a Samsung Tizen TV straight from your phone. No PC, no Tizen Studio.
@@ -18,7 +18,7 @@ It does the same job as the Samsung part of the desktop [Nuvio TV Installer](htt
 
 ## About
 
-TV Installer for Nuvio is made by **Pratyush** ([@pratyush997](https://github.com/zprat)). It is free and open source under the GPL-3.0.
+TV Installer for Nuvio is made by **Pratyush** ([@zprat](https://github.com/zprat)). It is free and open source under the GPL-3.0.
 
 - Website: https://zprat.github.io/nuvio-smart-tv-installer/
 - Source code: https://github.com/zprat/nuvio-smart-tv-installer
@@ -186,7 +186,7 @@ Changes in each version are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-Copyright (C) 2026 Pratyush (pratyush997) and contributors.
+Copyright (C) 2026 Pratyush (zprat) and contributors.
 
 This program is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License, version 3](LICENSE) (`GPL-3.0-only`), as published by the Free Software Foundation.
 

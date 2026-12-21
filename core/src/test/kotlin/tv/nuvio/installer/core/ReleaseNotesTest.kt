@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Copyright (C) 2026 Pratyush (pratyush997) and contributors
+// Copyright (C) 2026 Pratyush (zprat) and contributors
 
 package tv.nuvio.installer.core
 
@@ -93,7 +93,7 @@ class ReleaseNotesTest {
             0083f9622e1f1ed4bac9b223ed2469d847b96f1ffb96c9bf40ab3962560cdf10
             ```
 
-            Made by Pratyush ([@pratyush997](https://github.com/pratyush997)).
+            Made by Pratyush ([@zprat](https://github.com/zprat)).
         """.trimIndent()
         assertEquals(
             listOf("New in 1.3.1", "About: tap About to see the version.", "Fixed", "The app could close by itself when opened without internet."),

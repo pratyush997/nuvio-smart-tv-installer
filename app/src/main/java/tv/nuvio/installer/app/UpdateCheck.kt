@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Copyright (C) 2026 Pratyush (pratyush997) and contributors
+// Copyright (C) 2026 Pratyush (zprat) and contributors
 
 package tv.nuvio.installer.app
 
@@ -235,7 +235,7 @@ object UpdateCheck {
     /** Tapping the "new version of this app" notification: opens the app and starts its update. */
     const val ACTION_APP_UPDATE = "tv.nuvio.installer.action.APP_UPDATE"
     /** Where this app's own releases are published. */
-    const val APP_REPO = "pratyush997/nuvio-smart-tv-installer"
+    const val APP_REPO = "zprat/nuvio-smart-tv-installer"
     /** Separate channels, so each kind can be turned off on its own in the phone's settings. */
     private const val CHANNEL_NUVIO = "nuvio-updates"
     private const val CHANNEL_APP = "app-updates"
