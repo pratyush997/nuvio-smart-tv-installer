@@ -22,12 +22,12 @@ TV Installer for Nuvio is made by **Pratyush** ([@zprat](https://github.com/zpra
 
 - Website: https://zprat.github.io/nuvio-smart-tv-installer/
 - Source code: https://github.com/zprat/nuvio-smart-tv-installer
-- Download: [TVInstallerForNuvio-1.6.3.apk](https://github.com/zprat/nuvio-smart-tv-installer/releases/download/v1.6.3/TVInstallerForNuvio-1.6.3.apk) (all versions: [releases](https://github.com/zprat/nuvio-smart-tv-installer/releases))
+- Download: [TVInstallerForNuvio-1.6.4.apk](https://github.com/zprat/nuvio-smart-tv-installer/releases/download/v1.6.4/TVInstallerForNuvio-1.6.4.apk) (all versions: [releases](https://github.com/zprat/nuvio-smart-tv-installer/releases))
 - Report a problem: [issues](https://github.com/zprat/nuvio-smart-tv-installer/issues/new/choose)
 
 ## Download
 
-Download [TVInstallerForNuvio-1.6.3.apk](https://github.com/zprat/nuvio-smart-tv-installer/releases/download/v1.6.3/TVInstallerForNuvio-1.6.3.apk) and open it on your phone. Android asks you to allow installing apps from your browser or file manager the first time.
+Download [TVInstallerForNuvio-1.6.4.apk](https://github.com/zprat/nuvio-smart-tv-installer/releases/download/v1.6.4/TVInstallerForNuvio-1.6.4.apk) and open it on your phone. Android asks you to allow installing apps from your browser or file manager the first time.
 
 Requires Android 8.0 or newer.
 
