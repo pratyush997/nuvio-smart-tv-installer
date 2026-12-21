@@ -10,7 +10,7 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="TV Installer for Nuvio">
 <meta property="og:description" content="Put Nuvio on your Samsung TV from your phone. No computer needed. Updates take one tap.">
-<meta property="og:image" content="https://pratyush997.github.io/nuvio-smart-tv-installer/og.png">
+<meta property="og:image" content="https://zprat.github.io/nuvio-smart-tv-installer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <style>
 :root {
@@ -402,7 +402,7 @@ footer p { margin: 4px 0; }
       <a href="#more">Features</a>
       <a href="#faq">FAQ</a>
     </div>
-    <a class="btn small js-download" href="https://github.com/pratyush997/nuvio-smart-tv-installer/releases/download/v1.6.3/TVInstallerForNuvio-1.6.3.apk">Download</a>
+    <a class="btn small js-download" href="https://github.com/zprat/nuvio-smart-tv-installer/releases/download/v1.6.3/TVInstallerForNuvio-1.6.3.apk">Download</a>
   </div>
 </nav>
 
@@ -416,11 +416,11 @@ footer p { margin: 4px 0; }
       <h1>Nuvio on your Samsung TV, <span class="grad-text">straight from your phone.</span></h1>
       <p class="lead">TV Installer puts Nuvio TV on your Samsung TV and keeps it updated. No computer, no Tizen Studio. About 10 minutes the first time, then updates take one tap.</p>
       <div class="cta-row">
-        <a class="btn js-download" href="https://github.com/pratyush997/nuvio-smart-tv-installer/releases/download/v1.6.3/TVInstallerForNuvio-1.6.3.apk">
+        <a class="btn js-download" href="https://github.com/zprat/nuvio-smart-tv-installer/releases/download/v1.6.3/TVInstallerForNuvio-1.6.3.apk">
           <svg aria-hidden="true"><use href="#i-download"/></svg><span class="js-download-label">Download v1.6.3</span>
         </a>
       </div>
-      <p class="cta-note">Free and open source · Android 8.0 or newer · <a href="https://github.com/pratyush997/nuvio-smart-tv-installer">Source on GitHub</a></p>
+      <p class="cta-note">Free and open source · Android 8.0 or newer · <a href="https://github.com/zprat/nuvio-smart-tv-installer">Source on GitHub</a></p>
     </div>
 
     <div class="hero-visual">
@@ -884,7 +884,7 @@ footer p { margin: 4px 0; }
       </details>
       <details>
         <summary>Is this an official Nuvio or Samsung app?</summary>
-        <div><p>No. TV Installer is made by <a href="https://github.com/pratyush997">Pratyush</a>. Nuvio is made by NuvioMedia. This app does the same job as the Samsung part of the desktop <a href="https://github.com/NuvioMedia/NuvioTVSmart-Installer">Nuvio TV Installer</a>, on Android.</p></div>
+        <div><p>No. TV Installer is made by <a href="https://github.com/zprat">Pratyush</a>. Nuvio is made by NuvioMedia. This app does the same job as the Samsung part of the desktop <a href="https://github.com/NuvioMedia/NuvioTVSmart-Installer">Nuvio TV Installer</a>, on Android.</p></div>
       </details>
     </div>
   </div>
@@ -896,7 +896,7 @@ footer p { margin: 4px 0; }
     <img src="icon.svg" alt="">
     <h2>Get Nuvio on your TV tonight</h2>
     <p>Download the app, open it, and follow the guide. About 10 minutes.</p>
-    <a class="btn js-download" href="https://github.com/pratyush997/nuvio-smart-tv-installer/releases/download/v1.6.3/TVInstallerForNuvio-1.6.3.apk">
+    <a class="btn js-download" href="https://github.com/zprat/nuvio-smart-tv-installer/releases/download/v1.6.3/TVInstallerForNuvio-1.6.3.apk">
       <svg aria-hidden="true"><use href="#i-download"/></svg><span class="js-download-label">Download v1.6.3</span>
     </a>
     <p class="cta-note" style="margin-top:16px">Android asks you to allow installing apps from your browser the first time.</p>
@@ -908,18 +908,18 @@ footer p { margin: 4px 0; }
 <footer>
   <div class="wrap">
     <div>
-      <p>TV Installer for Nuvio · made by <a href="https://github.com/pratyush997">Pratyush</a> · <a href="https://github.com/pratyush997/nuvio-smart-tv-installer/blob/main/LICENSE">GPL-3.0</a></p>
+      <p>TV Installer for Nuvio · made by <a href="https://github.com/zprat">Pratyush</a> · <a href="https://github.com/zprat/nuvio-smart-tv-installer/blob/main/LICENSE">GPL-3.0</a></p>
       <p>Nuvio is made by NuvioMedia. Not affiliated with NuvioMedia or Samsung. Screens on this page are illustrations with sample data.</p>
     </div>
     <div>
-      <p><a href="https://github.com/pratyush997/nuvio-smart-tv-installer">Source code</a> · <a href="https://github.com/pratyush997/nuvio-smart-tv-installer/releases">All releases</a> · <a href="https://github.com/pratyush997/nuvio-smart-tv-installer/issues/new/choose">Report a problem</a></p>
+      <p><a href="https://github.com/zprat/nuvio-smart-tv-installer">Source code</a> · <a href="https://github.com/zprat/nuvio-smart-tv-installer/releases">All releases</a> · <a href="https://github.com/zprat/nuvio-smart-tv-installer/issues/new/choose">Report a problem</a></p>
     </div>
   </div>
 </footer>
 
 <script>
 // Point the download buttons at the newest APK. Without it, they keep the version written above.
-fetch("https://api.github.com/repos/pratyush997/nuvio-smart-tv-installer/releases/latest")
+fetch("https://api.github.com/repos/zprat/nuvio-smart-tv-installer/releases/latest")
   .then(r => r.ok ? r.json() : Promise.reject())
   .then(rel => {
     const apk = (rel.assets || []).find(a => a.name.endsWith(".apk"));

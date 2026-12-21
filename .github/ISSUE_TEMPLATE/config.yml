@@ -1,7 +1,7 @@
 blank_issues_enabled: true
 contact_links:
   - name: Security problem
-    url: https://github.com/pratyush997/nuvio-smart-tv-installer/security/advisories/new
+    url: https://github.com/zprat/nuvio-smart-tv-installer/security/advisories/new
     about: Report security issues privately, not as a public issue.
   - name: Problems with Nuvio itself (not the installer)
     url: https://github.com/NuvioMedia/NuvioTVSmart/issues

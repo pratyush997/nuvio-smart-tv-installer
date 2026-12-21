@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Copyright (C) 2026 Pratyush (pratyush997) and contributors
+// Copyright (C) 2026 Pratyush (zprat) and contributors
 
 package tv.nuvio.installer.app
 
@@ -2021,7 +2021,7 @@ private fun AboutDialog(vm: InstallerViewModel, onDismiss: () -> Unit, onReport:
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Palette.SurfaceHigh),
             ) {
-                AboutRow("Made by", "Pratyush", Palette.Link) { uri.openUri("https://github.com/pratyush997") }
+                AboutRow("Made by", "Pratyush", Palette.Link) { uri.openUri("https://github.com/zprat") }
                 HorizontalDivider(color = Palette.Outline)
                 AboutRow("Licence", "Open source · GPL-3.0", Palette.Link) { uri.openUri("$repo/blob/main/LICENSE") }
                 HorizontalDivider(color = Palette.Outline)

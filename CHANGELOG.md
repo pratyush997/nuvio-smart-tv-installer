@@ -163,12 +163,12 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 - Samsung sign-in and certificate creation, Tizen package signing, upload over SDB.
 - Import of certificates from the desktop Nuvio TV Installer; certificate backup and restore.
 
-[1.6.1]: https://github.com/pratyush997/nuvio-smart-tv-installer/releases/tag/v1.6.1
-[1.6.0]: https://github.com/pratyush997/nuvio-smart-tv-installer/releases/tag/v1.6.0
-[1.5.5]: https://github.com/pratyush997/nuvio-smart-tv-installer/releases/tag/v1.5.5
-[1.5.0]: https://github.com/pratyush997/nuvio-smart-tv-installer/releases/tag/v1.5.0
-[1.4.0]: https://github.com/pratyush997/nuvio-smart-tv-installer/releases/tag/v1.4.0
-[1.3.1]: https://github.com/pratyush997/nuvio-smart-tv-installer/releases/tag/v1.3.1
-[1.3.0]: https://github.com/pratyush997/nuvio-smart-tv-installer/releases/tag/v1.3.0
-[1.2.0]: https://github.com/pratyush997/nuvio-smart-tv-installer/releases/tag/v1.2.0
-[1.1.0]: https://github.com/pratyush997/nuvio-smart-tv-installer/releases/tag/v1.1.0
+[1.6.1]: https://github.com/zprat/nuvio-smart-tv-installer/releases/tag/v1.6.1
+[1.6.0]: https://github.com/zprat/nuvio-smart-tv-installer/releases/tag/v1.6.0
+[1.5.5]: https://github.com/zprat/nuvio-smart-tv-installer/releases/tag/v1.5.5
+[1.5.0]: https://github.com/zprat/nuvio-smart-tv-installer/releases/tag/v1.5.0
+[1.4.0]: https://github.com/zprat/nuvio-smart-tv-installer/releases/tag/v1.4.0
+[1.3.1]: https://github.com/zprat/nuvio-smart-tv-installer/releases/tag/v1.3.1
+[1.3.0]: https://github.com/zprat/nuvio-smart-tv-installer/releases/tag/v1.3.0
+[1.2.0]: https://github.com/zprat/nuvio-smart-tv-installer/releases/tag/v1.2.0
+[1.1.0]: https://github.com/zprat/nuvio-smart-tv-installer/releases/tag/v1.1.0
