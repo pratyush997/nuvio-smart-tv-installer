@@ -26,8 +26,8 @@ android {
         applicationId = "tv.nuvio.installer.tizen"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.6.3"
+        versionCode = 13
+        versionName = "1.6.4"
     }
 
     signingConfigs {

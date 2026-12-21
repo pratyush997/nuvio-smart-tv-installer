@@ -2,6 +2,11 @@
 
 All notable changes to this project are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.6.4] - 2026-12-21
+
+### Changed
+- The app's author has a new GitHub username, `zprat`. The update check, the **About** links and **Report a problem** now use the new address, `github.com/zprat/nuvio-smart-tv-installer`. Nothing else changes, and older versions still find updates.
+
 ## [1.6.3] - 2026-12-21
 
 ### Fixed
@@ -163,6 +168,9 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 - Samsung sign-in and certificate creation, Tizen package signing, upload over SDB.
 - Import of certificates from the desktop Nuvio TV Installer; certificate backup and restore.
 
+[1.6.4]: https://github.com/zprat/nuvio-smart-tv-installer/releases/tag/v1.6.4
+[1.6.3]: https://github.com/zprat/nuvio-smart-tv-installer/releases/tag/v1.6.3
+[1.6.2]: https://github.com/zprat/nuvio-smart-tv-installer/releases/tag/v1.6.2
 [1.6.1]: https://github.com/zprat/nuvio-smart-tv-installer/releases/tag/v1.6.1
 [1.6.0]: https://github.com/zprat/nuvio-smart-tv-installer/releases/tag/v1.6.0
 [1.5.5]: https://github.com/zprat/nuvio-smart-tv-installer/releases/tag/v1.5.5
